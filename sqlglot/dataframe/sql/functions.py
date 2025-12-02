@@ -164,6 +164,7 @@ def cosh(col: ColumnOrName) -> Column:
 
 
 def cot(col: ColumnOrName) -> Column:
+    """Returns the cotangent of the given angle in radians"""
     return Column.invoke_anonymous_function(col, "COT")
 
 
