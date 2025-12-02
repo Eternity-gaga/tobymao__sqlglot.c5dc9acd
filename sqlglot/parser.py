@@ -1642,15 +1642,16 @@ class Parser(metaclass=_Parser):
             this=self._parse_schema() or self._parse_bracket(self._parse_field()),
         )
 
-    def _parse_withdata(self, no: bool = False) -> exp.WithDataProperty:
-        if self._match_text_seq("AND", "STATISTICS"):
-            statistics = True
-        elif self._match_text_seq("AND", "NO", "STATISTICS"):
-            statistics = False
-        else:
-            statistics = None
-
-        return self.expression(exp.WithDataProperty, no=no, statistics=statistics)
+    def _parse_withdata(self, no: bool=False) -> exp.WithDataProperty:
+        """Parses the WITH DATA or WITH NO DATA clause in SQL statements.
+    
+        Args:
+            no: Whether the clause is "WITH NO DATA" (True) or "WITH DATA" (False)
+    
+        Returns:
+            A WithDataProperty expression indicating whether data should be included.
+        """
+        return self.expression(exp.WithDataProperty, no=no)
 
     def _parse_no_property(self) -> t.Optional[exp.NoPrimaryIndexProperty]:
         if self._match_text_seq("PRIMARY", "INDEX"):
