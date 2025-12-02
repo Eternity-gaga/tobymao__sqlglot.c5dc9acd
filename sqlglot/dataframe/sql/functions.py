@@ -91,7 +91,8 @@ def min_by(col: ColumnOrName, ord: ColumnOrName) -> Column:
     return Column.invoke_anonymous_function(col, "MIN_BY", ord)
 
 
-def count(col: ColumnOrName) -> Column:
+def count(col: ColumnOrName) ->Column:
+    """Count the number of rows/non-null values in a column"""
     return Column.invoke_expression_over_column(col, expression.Count)
 
 
