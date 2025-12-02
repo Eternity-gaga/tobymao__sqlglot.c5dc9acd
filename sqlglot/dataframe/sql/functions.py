@@ -714,9 +714,11 @@ def sha2(col: ColumnOrName, numBits: int) -> Column:
     return Column.invoke_expression_over_column(column, expression.SHA2, length=lit(numBits))
 
 
-def hash(*cols: ColumnOrName) -> Column:
-    args = cols[1:] if len(cols) > 1 else []
-    return Column.invoke_anonymous_function(cols[0], "HASH", *args)
+def hash(*cols: ColumnOrName) ->Column:
+    """Computes a hash value for the input columns"""
+    if len(cols) > 1:
+        return Column.invoke_anonymous_function(cols[0], "HASH", *cols[1:])
+    return Column.invoke_anonymous_function(cols[0], "HASH")
 
 
 def xxhash64(*cols: ColumnOrName) -> Column:
