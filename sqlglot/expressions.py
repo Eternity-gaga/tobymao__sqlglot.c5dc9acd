@@ -1706,45 +1706,38 @@ class Literal(Condition):
 
 
 class Join(Expression):
-    arg_types = {
-        "this": True,
-        "on": False,
-        "side": False,
-        "kind": False,
-        "using": False,
-        "method": False,
-        "global": False,
-        "hint": False,
-    }
+    arg_types = {'this': True, 'on': False, 'side': False, 'kind': False,
+        'using': False, 'method': False, 'global': False, 'hint': False}
 
     @property
     def method(self) -> str:
-        return self.text("method").upper()
+        """Get the join method if specified (e.g. HASH, MERGE, LOOP, etc.)"""
+        return self.args.get("method")
 
     @property
     def kind(self) -> str:
-        return self.text("kind").upper()
+        """Get the join kind if specified (e.g. INNER, OUTER, etc.)"""
+        return self.args.get("kind")
 
     @property
     def side(self) -> str:
-        return self.text("side").upper()
+        """Get the join side if specified (e.g. LEFT, RIGHT, etc.)"""
+        return self.args.get("side")
 
     @property
     def hint(self) -> str:
-        return self.text("hint").upper()
+        """Get the join hint if specified (e.g. BROADCAST, etc.)"""
+        return self.args.get("hint")
 
     @property
     def alias_or_name(self) -> str:
-        return self.this.alias_or_name
+        """Get the alias or name of the joined table"""
+        if isinstance(self.this, Table):
+            return self.this.alias_or_name
+        return ""
 
-    def on(
-        self,
-        *expressions: t.Optional[ExpOrStr],
-        append: bool = True,
-        dialect: DialectType = None,
-        copy: bool = True,
-        **opts,
-    ) -> Join:
+    def on(self, *expressions: t.Optional[ExpOrStr], append: bool=True,
+        dialect: DialectType=None, copy: bool=True, **opts) -> Join:
         """
         Append to or set the ON expressions.
 
@@ -1766,29 +1759,17 @@ class Join(Expression):
         Returns:
             The modified Join expression.
         """
-        join = _apply_conjunction_builder(
-            *expressions,
-            instance=self,
-            arg="on",
-            append=append,
-            dialect=dialect,
-            copy=copy,
-            **opts,
-        )
+        instance = maybe_copy(self, copy)
+        on = and_(*expressions, dialect=dialect, copy=copy, **opts)
+        
+        if append and instance.args.get("on"):
+            on = and_(instance.args["on"], on, dialect=dialect, copy=copy, **opts)
+            
+        instance.set("on", on)
+        return instance
 
-        if join.kind == "CROSS":
-            join.set("kind", None)
-
-        return join
-
-    def using(
-        self,
-        *expressions: t.Optional[ExpOrStr],
-        append: bool = True,
-        dialect: DialectType = None,
-        copy: bool = True,
-        **opts,
-    ) -> Join:
+    def using(self, *expressions: t.Optional[ExpOrStr], append: bool=True,
+        dialect: DialectType=None, copy: bool=True, **opts) -> Join:
         """
         Append to or set the USING expressions.
 
@@ -1809,20 +1790,14 @@ class Join(Expression):
         Returns:
             The modified Join expression.
         """
-        join = _apply_list_builder(
-            *expressions,
-            instance=self,
-            arg="using",
-            append=append,
-            dialect=dialect,
-            copy=copy,
-            **opts,
-        )
-
-        if join.kind == "CROSS":
-            join.set("kind", None)
-
-        return join
+        instance = maybe_copy(self, copy)
+        parsed = [maybe_parse(e, dialect=dialect, **opts) for e in expressions if e is not None]
+        
+        if append and instance.args.get("using"):
+            parsed = instance.args["using"] + parsed
+            
+        instance.set("using", parsed)
+        return instance
 
 
 class Lateral(UDTF):
