@@ -1362,19 +1362,17 @@ class Parser(metaclass=_Parser):
         return None
 
     def _parse_stored(self) -> exp.FileFormatProperty:
-        self._match(TokenType.ALIAS)
-
-        input_format = self._parse_string() if self._match_text_seq("INPUTFORMAT") else None
-        output_format = self._parse_string() if self._match_text_seq("OUTPUTFORMAT") else None
-
-        return self.expression(
-            exp.FileFormatProperty,
-            this=self.expression(
-                exp.InputOutputFormat, input_format=input_format, output_format=output_format
-            )
-            if input_format or output_format
-            else self._parse_var_or_string() or self._parse_number() or self._parse_id_var(),
-        )
+        """Parse the STORED property in CREATE TABLE statements.
+    
+        Examples:
+            STORED AS TEXTFILE
+            STORED AS SEQUENCEFILE
+            STORED AS ORC
+            STORED AS PARQUET
+        """
+        self._match_text_seq("AS")
+        this = self._parse_var() or self._parse_string()
+        return self.expression(exp.FileFormatProperty, this=this)
 
     def _parse_property_assignment(self, exp_class: t.Type[E]) -> E:
         self._match(TokenType.EQ)
