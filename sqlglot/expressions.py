@@ -4073,7 +4073,22 @@ class Case(Func):
         )
         return instance
 
-    def else_(self, condition: ExpOrStr, copy: bool = True, **opts) -> Case:
+    def else_(self, condition: ExpOrStr, copy: bool=True, **opts) -> Case:
+        """Set the default condition for this CASE statement.
+
+        Example:
+            >>> Case().when("x > 1", "x").else_("y").sql()
+            'CASE WHEN x > 1 THEN x ELSE y END'
+
+        Args:
+            condition: the SQL code string to parse as the default condition.
+                If an Expression instance is passed, it will be used as-is.
+            copy: if `False`, modify this expression instance in-place.
+            opts: other options to use to parse the input expressions.
+
+        Returns:
+            The modified Case expression.
+        """
         instance = maybe_copy(self, copy)
         instance.set("default", maybe_parse(condition, copy=copy, **opts))
         return instance
