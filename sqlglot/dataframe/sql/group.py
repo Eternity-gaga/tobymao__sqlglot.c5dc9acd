@@ -11,40 +11,38 @@ if t.TYPE_CHECKING:
 
 
 class GroupedData:
-    def __init__(self, df: DataFrame, group_by_cols: t.List[Column], last_op: Operation):
-        self._df = df.copy()
-        self.spark = df.spark
-        self.last_op = last_op
-        self.group_by_cols = group_by_cols
 
-    def _get_function_applied_columns(
-        self, func_name: str, cols: t.Tuple[str, ...]
-    ) -> t.List[Column]:
-        func_name = func_name.lower()
-        return [getattr(F, func_name)(name).alias(f"{func_name}({name})") for name in cols]
+    def __init__(self, df: DataFrame, group_by_cols: t.List[Column], last_op: Operation):
+        self.df = df
+        self.group_by_cols = group_by_cols
+        self.last_op = last_op
+
+    def _get_function_applied_columns(self, func_name: str, cols: t.Tuple[str, ...]) -> t.List[Column]:
+        if not cols:
+            return [getattr(F, func_name)().alias(func_name)]
+        return [getattr(F, func_name)(Column(col)).alias(f"{func_name}({col})") for col in cols]
 
     @operation(Operation.SELECT)
     def agg(self, *exprs: t.Union[Column, t.Dict[str, str]]) -> DataFrame:
-        columns = (
-            [Column(f"{agg_func}({column_name})") for column_name, agg_func in exprs[0].items()]
-            if isinstance(exprs[0], dict)
-            else exprs
-        )
-        cols = self._df._ensure_and_normalize_cols(columns)
-
-        expression = self._df.expression.group_by(
-            *[x.expression for x in self.group_by_cols]
-        ).select(*[x.expression for x in self.group_by_cols + cols], append=False)
-        return self._df.copy(expression=expression)
+        if not exprs:
+            raise ValueError("No expressions provided for aggregation")
+        
+        if len(exprs) == 1 and isinstance(exprs[0], dict):
+            agg_exprs = []
+            for col, func in exprs[0].items():
+                agg_exprs.append(getattr(F, func)(Column(col)).alias(f"{func}({col})"))
+            return self.df.select(*self.group_by_cols, *agg_exprs)
+        
+        return self.df.select(*self.group_by_cols, *exprs)
 
     def count(self) -> DataFrame:
-        return self.agg(F.count("*").alias("count"))
+        return self.agg(F.count().alias("count"))
 
     def mean(self, *cols: str) -> DataFrame:
-        return self.avg(*cols)
+        return self.agg(*self._get_function_applied_columns("avg", cols))
 
     def avg(self, *cols: str) -> DataFrame:
-        return self.agg(*self._get_function_applied_columns("avg", cols))
+        return self.mean(*cols)
 
     def max(self, *cols: str) -> DataFrame:
         return self.agg(*self._get_function_applied_columns("max", cols))
@@ -56,4 +54,4 @@ class GroupedData:
         return self.agg(*self._get_function_applied_columns("sum", cols))
 
     def pivot(self, *cols: str) -> DataFrame:
-        raise NotImplementedError("Sum distinct is not currently implemented")
+        raise NotImplementedError("Pivot operation is not implemented")
