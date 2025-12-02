@@ -946,9 +946,8 @@ class Unionable(Expression):
         """
         return intersect(left=self, right=expression, distinct=distinct, dialect=dialect, **opts)
 
-    def except_(
-        self, expression: ExpOrStr, distinct: bool = True, dialect: DialectType = None, **opts
-    ) -> Unionable:
+    def except_(self, expression: ExpOrStr, distinct: bool=True, dialect:
+        DialectType=None, **opts) ->Unionable:
         """
         Builds an EXCEPT expression.
 
@@ -967,7 +966,8 @@ class Unionable(Expression):
         Returns:
             The new Except expression.
         """
-        return except_(left=self, right=expression, distinct=distinct, dialect=dialect, **opts)
+        right = maybe_parse(sql_or_expression=expression, dialect=dialect, **opts)
+        return Except(this=self.copy(), expression=right, distinct=distinct)
 
 
 class UDTF(DerivedTable, Unionable):
