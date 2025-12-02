@@ -2489,7 +2489,17 @@ class Generator:
         return f"{expression.args.get('prefix')}{self.sql(expression.this)}{expression.args.get('postfix')}"
 
     def token_sql(self, token_type: TokenType) -> str:
-        return self.TOKEN_MAPPING.get(token_type, token_type.name)
+        """Convert a token type to its SQL string representation.
+    
+        Args:
+            token_type: The token type to convert.
+        
+        Returns:
+            The SQL string for the token type.
+        """
+        if token_type in self.TOKEN_MAPPING:
+            return self.TOKEN_MAPPING[token_type]
+        return token_type.name.upper()
 
     def userdefinedfunction_sql(self, expression: exp.UserDefinedFunction) -> str:
         this = self.sql(expression, "this")
