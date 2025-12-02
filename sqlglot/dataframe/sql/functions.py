@@ -760,7 +760,8 @@ def ltrim(col: ColumnOrName) -> Column:
     return Column.invoke_anonymous_function(col, "LTRIM")
 
 
-def rtrim(col: ColumnOrName) -> Column:
+def rtrim(col: ColumnOrName) ->Column:
+    """Removes trailing whitespace from a string column"""
     return Column.invoke_anonymous_function(col, "RTRIM")
 
 
