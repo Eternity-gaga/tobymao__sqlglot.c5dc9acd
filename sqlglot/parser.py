@@ -1107,24 +1107,19 @@ class Parser(metaclass=_Parser):
     # https://clickhouse.com/docs/en/engines/table-engines/mergetree-family/mergetree#mergetree-table-ttl
     def _parse_ttl(self) -> exp.Expression:
         def _parse_ttl_action() -> t.Optional[exp.Expression]:
-            this = self._parse_bitwise()
+            interval = self._parse_interval()
+            if interval:
+                return interval
 
-            if self._match_text_seq("DELETE"):
-                return self.expression(exp.MergeTreeTTLAction, this=this, delete=True)
-            if self._match_text_seq("RECOMPRESS"):
-                return self.expression(
-                    exp.MergeTreeTTLAction, this=this, recompress=self._parse_bitwise()
-                )
-            if self._match_text_seq("TO", "DISK"):
-                return self.expression(
-                    exp.MergeTreeTTLAction, this=this, to_disk=self._parse_string()
-                )
-            if self._match_text_seq("TO", "VOLUME"):
-                return self.expression(
-                    exp.MergeTreeTTLAction, this=this, to_volume=self._parse_string()
-                )
+            column = self._parse_column()
+            if not column:
+                return None
 
-            return this
+            if self._match_set(self.COMPARISON):
+                op = self.COMPARISON[self._prev.token_type]
+                return op(self, column, self._parse_bitwise())
+
+            return column
 
         expressions = self._parse_csv(_parse_ttl_action)
         where = self._parse_where()
