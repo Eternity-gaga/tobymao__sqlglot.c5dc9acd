@@ -36,7 +36,16 @@ class SparkSession:
         return DataFrameReader(self)
 
     def table(self, tableName: str) -> DataFrame:
-        return self.read.table(tableName)
+        """Returns the specified table as a DataFrame.
+    
+        Args:
+            tableName: Name of the table to read.
+        
+        Returns:
+            DataFrame containing the table data.
+        """
+        select_expression = exp.Select().from_(exp.to_table(tableName))
+        return DataFrame(self, select_expression)
 
     def createDataFrame(
         self,
