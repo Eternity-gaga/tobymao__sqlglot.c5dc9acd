@@ -41,7 +41,8 @@ class Window:
 
 
 class WindowSpec:
-    def __init__(self, expression: exp.Expression = exp.Window()):
+    def __init__(self, expression: exp.Expression=exp.Window()):
+        """TODO: Implement this function"""
         self.expression = expression
 
     def copy(self):
