@@ -132,14 +132,9 @@ def parse_one(
         raise ParseError(f"No expression was parsed from '{sql}'")
 
 
-def transpile(
-    sql: str,
-    read: DialectType = None,
-    write: DialectType = None,
-    identity: bool = True,
-    error_level: t.Optional[ErrorLevel] = None,
-    **opts,
-) -> t.List[str]:
+def transpile(sql: str, read: DialectType=None, write: DialectType=None,
+    identity: bool=True, error_level: t.Optional[ErrorLevel]=None, **opts
+    ) ->t.List[str]:
     """
     Parses the given SQL string in accordance with the source dialect and returns a list of SQL strings transformed
     to conform to the target dialect. Each string in the returned list represents a single transformed SQL statement.
@@ -156,8 +151,8 @@ def transpile(
     Returns:
         The list of transpiled SQL statements.
     """
-    write = (read if write is None else write) if identity else write
-    return [
-        Dialect.get_or_raise(write)().generate(expression, **opts)
-        for expression in parse(sql, read, error_level=error_level)
-    ]
+    read_dialect = Dialect.get_or_raise(read)()
+    write_dialect = Dialect.get_or_raise(write if write is not None else read if identity else None)()
+    
+    expressions = read_dialect.parse(sql, error_level=error_level)
+    return [write_dialect.generate(expression, **opts) for expression in expressions if expression]
