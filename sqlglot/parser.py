@@ -4081,13 +4081,30 @@ class Parser(metaclass=_Parser):
         path = self._match(TokenType.COMMA) and self._parse_string()
 
         def _parse_open_json_column_def() -> exp.OpenJSONColumnDef:
-            this = self._parse_field(any_token=True)
+            """Parse a column definition for OPENJSON.
+    
+            OPENJSON column definitions have the format:
+            column_name type [path] [AS JSON] [column_constraint]
+    
+            Returns:
+                An OpenJSONColumnDef expression representing the column definition.
+            """
+            this = self._parse_id_var()
             kind = self._parse_types()
-            path = self._parse_string()
-            as_json = self._match_pair(TokenType.ALIAS, TokenType.JSON)
-
+    
+            path = None
+            if self._match(TokenType.L_PAREN):
+                path = self._parse_string()
+                self._match_r_paren()
+    
+            as_json = self._match_text_seq("AS", "JSON")
+    
             return self.expression(
-                exp.OpenJSONColumnDef, this=this, kind=kind, path=path, as_json=as_json
+                exp.OpenJSONColumnDef,
+                this=this,
+                kind=kind,
+                path=path,
+                as_json=as_json,
             )
 
         expressions = None
