@@ -4054,25 +4054,25 @@ class Parser(metaclass=_Parser):
         )
 
     def _parse_match_against(self) -> exp.MatchAgainst:
-        expressions = self._parse_csv(self._parse_column)
-
-        self._match_text_seq(")", "AGAINST", "(")
-
-        this = self._parse_string()
-
-        if self._match_text_seq("IN", "NATURAL", "LANGUAGE", "MODE"):
-            modifier = "IN NATURAL LANGUAGE MODE"
-            if self._match_text_seq("WITH", "QUERY", "EXPANSION"):
-                modifier = f"{modifier} WITH QUERY EXPANSION"
-        elif self._match_text_seq("IN", "BOOLEAN", "MODE"):
+        columns = self._parse_wrapped_csv(self._parse_column)
+        if not self._match_text_seq("AGAINST"):
+            self.raise_error("Expected AGAINST after MATCH")
+    
+        against = self._parse_wrapped(self._parse_string) or self._parse_string()
+    
+        modifier = None
+        if self._match_text_seq("IN", "BOOLEAN", "MODE"):
             modifier = "IN BOOLEAN MODE"
         elif self._match_text_seq("WITH", "QUERY", "EXPANSION"):
             modifier = "WITH QUERY EXPANSION"
-        else:
-            modifier = None
-
+        elif self._match_text_seq("IN", "NATURAL", "LANGUAGE", "MODE"):
+            modifier = "IN NATURAL LANGUAGE MODE"
+    
         return self.expression(
-            exp.MatchAgainst, this=this, expressions=expressions, modifier=modifier
+            exp.MatchAgainst,
+            columns=columns,
+            against=against,
+            modifier=modifier
         )
 
     # https://learn.microsoft.com/en-us/sql/t-sql/functions/openjson-transact-sql?view=sql-server-ver16

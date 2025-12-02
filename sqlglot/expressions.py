@@ -4189,7 +4189,7 @@ class DatetimeSub(Func, TimeUnit):
 
 
 class DatetimeDiff(Func, TimeUnit):
-    arg_types = {"this": True, "expression": True, "unit": False}
+    arg_types = {'this': True, 'expression': True, 'unit': False}
 
 
 class DatetimeTrunc(Func, TimeUnit):

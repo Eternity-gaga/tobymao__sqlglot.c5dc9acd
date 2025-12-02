@@ -171,7 +171,7 @@ class Spark2(Hive):
                 return [""]
             return pivot_column_names(aggregations, dialect="spark")
 
-    class Generator(Hive.Generator):
+    class Generator():
         QUERY_HINTS = True
         NVL2_SUPPORTED = True
 
