@@ -1694,6 +1694,14 @@ class Literal(Condition):
 
     @classmethod
     def number(cls, number) -> Literal:
+        """Creates a Literal expression for a numeric value.
+    
+        Args:
+            number: The numeric value to convert to a Literal.
+        
+        Returns:
+            A Literal expression with the numeric value and is_string=False.
+        """
         return cls(this=str(number), is_string=False)
 
     @classmethod
