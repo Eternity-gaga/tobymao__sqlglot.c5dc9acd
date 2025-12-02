@@ -3269,6 +3269,17 @@ class Subquery(DerivedTable, Unionable):
 
     @property
     def output_name(self) -> str:
+        """Name of the output column if this expression is a selection.
+    
+        If the Expression has no output name, an empty string is returned.
+
+        Example:
+            >>> from sqlglot import parse_one
+            >>> parse_one("(SELECT a FROM b) AS c").output_name()
+            'c'
+            >>> parse_one("(SELECT a FROM b)").output_name()
+            ''
+        """
         return self.alias
 
 
