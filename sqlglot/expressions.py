@@ -1516,6 +1516,11 @@ class Into(Expression):
 class From(Expression):
     @property
     def name(self) -> str:
+        """Returns the name of the table being referenced in the FROM clause.
+    
+        Returns:
+            The table name as a string.
+        """
         return self.this.name
 
     @property
