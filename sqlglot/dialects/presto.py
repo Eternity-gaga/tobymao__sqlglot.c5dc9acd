@@ -167,7 +167,7 @@ def _first_last_sql(self: generator.Generator, expression: exp.First | exp.Last)
     return rename_func("ARBITRARY")(self, expression)
 
 
-class Presto(Dialect):
+class Presto():
     INDEX_OFFSET = 1
     NULL_ORDERING = "nulls_are_last"
     TIME_FORMAT = MySQL.TIME_FORMAT
@@ -179,7 +179,7 @@ class Presto(Dialect):
     # https://github.com/prestodb/presto/issues/2863
     RESOLVES_IDENTIFIERS_AS_UPPERCASE = None
 
-    class Tokenizer(tokens.Tokenizer):
+    class Tokenizer():
         KEYWORDS = {
             **tokens.Tokenizer.KEYWORDS,
             "START": TokenType.BEGIN,
@@ -240,7 +240,7 @@ class Presto(Dialect):
         FUNCTION_PARSERS = parser.Parser.FUNCTION_PARSERS.copy()
         FUNCTION_PARSERS.pop("TRIM")
 
-    class Generator(generator.Generator):
+    class Generator():
         INTERVAL_ALLOWS_PLURAL_FORM = False
         JOIN_HINTS = False
         TABLE_HINTS = False
