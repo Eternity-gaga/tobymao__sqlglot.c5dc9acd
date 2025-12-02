@@ -304,29 +304,38 @@ class PythonExecutor:
         return context
 
     def sort(self, step, context):
-        projections = self.generate_tuple(step.projections)
-        projection_columns = [p.alias_or_name for p in step.projections]
-        all_columns = list(context.columns) + projection_columns
-        sink = self.table(all_columns)
-        for reader, ctx in context:
-            sink.append(reader.row + ctx.eval_tuple(projections))
+        """TODO: Implement this function"""
+        orders = []
+        for order in step.orders:
+            key = self.generate(order.this)
+            desc = order.args.get("desc")
+            nulls_first = order.args.get("nulls_first")
+            orders.append((key, desc, nulls_first))
 
-        sort_ctx = self.context(
-            {
-                None: sink,
-                **{table: sink for table in context.tables},
-            }
-        )
-        sort_ctx.sort(self.generate_tuple(step.key))
-
-        if not math.isinf(step.limit):
-            sort_ctx.table.rows = sort_ctx.table.rows[0 : step.limit]
-
-        output = Table(
-            projection_columns,
-            rows=[r[len(context.columns) : len(all_columns)] for r in sort_ctx.table.rows],
-        )
-        return self.context({step.name: output})
+        table = context.table
+        rows = table.rows.copy()
+    
+        def sort_key(row):
+            context.set_row(row)
+            values = []
+            for key, desc, nulls_first in orders:
+                value = context.eval(key)
+                # Handle NULL values sorting
+                if value is None:
+                    if nulls_first:
+                        values.append((0,))
+                    else:
+                        values.append((1,))
+                else:
+                    if desc:
+                        values.append((-1, value))
+                    else:
+                        values.append((1, value))
+            return tuple(values)
+    
+        rows.sort(key=sort_key)
+    
+        return self.context({step.name: Table(table.columns, rows)})
 
     def set_operation(self, step, context):
         left = context.tables[step.left]
