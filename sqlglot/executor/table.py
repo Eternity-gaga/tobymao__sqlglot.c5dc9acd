@@ -68,18 +68,23 @@ class Table:
 
 
 class TableIter:
+
     def __init__(self, table):
+        """Initialize the table iterator with the table and reset the index"""
         self.table = table
-        self.index = -1
+        self.index = 0
 
     def __iter__(self):
+        """Return self since this class is its own iterator"""
         return self
 
     def __next__(self):
+        """Return the next row in the table as a RowReader"""
+        if self.index >= len(self.table.rows):
+            raise StopIteration
+        row = self.table[self.index]
         self.index += 1
-        if self.index < len(self.table):
-            return self.table[self.index]
-        raise StopIteration
+        return row
 
 
 class RangeReader:
