@@ -972,10 +972,10 @@ class Generator:
 
     def inputoutputformat_sql(self, expression: exp.InputOutputFormat) -> str:
         input_format = self.sql(expression, "input_format")
-        input_format = f"INPUTFORMAT {input_format}" if input_format else ""
         output_format = self.sql(expression, "output_format")
-        output_format = f"OUTPUTFORMAT {output_format}" if output_format else ""
-        return self.sep().join((input_format, output_format))
+        input_format_sql = f"INPUTFORMAT {input_format}" if input_format else ""
+        output_format_sql = f"OUTPUTFORMAT {output_format}" if output_format else ""
+        return f"{input_format_sql}{' ' if input_format and output_format else ''}{output_format_sql}"
 
     def national_sql(self, expression: exp.National, prefix: str = "N") -> str:
         string = self.sql(exp.Literal.string(expression.name))
