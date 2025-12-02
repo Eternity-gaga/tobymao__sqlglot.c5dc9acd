@@ -867,6 +867,18 @@ class Condition(Expression):
         return self._binop(Pow, other, reverse=True)
 
     def __and__(self, other: t.Any) -> And:
+        """Combine this condition with another using AND.
+    
+        Example:
+            >>> condition("x=1") & condition("y=1")
+            (AND this: (EQ this: x, expression: 1), expression: (EQ this: y, expression: 1))
+    
+        Args:
+            other: The other condition to AND with.
+        
+        Returns:
+            And: A new And condition combining both expressions.
+        """
         return self._binop(And, other)
 
     def __rand__(self, other: t.Any) -> And:
@@ -3263,6 +3275,23 @@ class Subquery(DerivedTable, Unionable):
             expression = expression.this
         return expression
 
+    def unwrap(self) -> Subquery:
+        expression = self
+        while expression.same_parent and expression.is_wrapper:
+            expression = t.cast(Subquery, expression.parent)
+        return expression
+
+    @property
+    def is_wrapper(self) -> bool:
+        """
+        Whether this Subquery acts as a simple wrapper around another expression.
+
+        SELECT * FROM (((SELECT * FROM t)))
+                      ^
+                      This corresponds to a "wrapper" Subquery node
+        """
+        return all(v is None for k, v in self.args.items() if k != "this")
+
     @property
     def is_star(self) -> bool:
         return self.this.is_star
@@ -5087,8 +5116,20 @@ def _combine(
     return this
 
 
-def _wrap(expression: E, kind: t.Type[Expression]) -> E | Paren:
-    return Paren(this=expression) if isinstance(expression, kind) else expression
+def _wrap(expression: E, kind: t.Type[Expression]) ->(E | Paren):
+    """Wrap an expression in parentheses if it's not already of the specified kind.
+    
+    Args:
+        expression: The expression to potentially wrap.
+        kind: The type of expression we want to check against.
+        
+    Returns:
+        The original expression if it's already of the specified kind,
+        otherwise the expression wrapped in parentheses.
+    """
+    if isinstance(expression, kind):
+        return expression
+    return Paren(this=expression)
 
 
 def union(

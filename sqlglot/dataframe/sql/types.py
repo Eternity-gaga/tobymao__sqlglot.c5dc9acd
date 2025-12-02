@@ -117,7 +117,8 @@ class ShortType(DataType):
 
 
 class ArrayType(DataType):
-    def __init__(self, elementType: DataType, containsNull: bool = True):
+    def __init__(self, elementType: DataType, containsNull: bool=True):
+        """TODO: Implement this function"""
         self.elementType = elementType
         self.containsNull = containsNull
 
@@ -144,8 +145,9 @@ class MapType(DataType):
     def __repr__(self) -> str:
         return f"MapType({self.keyType}, {self.valueType}, {str(self.valueContainsNull)})"
 
-    def simpleString(self) -> str:
-        return f"map<{self.keyType.simpleString()}, {self.valueType.simpleString()}>"
+    def simpleString(self) ->str:
+        """TODO: Implement this function"""
+        return f"map<{self.keyType.simpleString()},{self.valueType.simpleString()}>"
 
     def jsonValue(self) -> t.Dict[str, t.Any]:
         return {
