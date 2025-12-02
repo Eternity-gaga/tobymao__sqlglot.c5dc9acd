@@ -385,7 +385,8 @@ class MappingSchema(AbstractMappingSchema[t.Dict[str, str]], Schema):
             self._depth = super().depth() - 1
         return self._depth
 
-    def _to_data_type(self, schema_type: str, dialect: DialectType = None) -> exp.DataType:
+    def _to_data_type(self, schema_type: str, dialect: DialectType=None
+        ) ->exp.DataType:
         """
         Convert a type represented as a string to the corresponding `sqlglot.exp.DataType` object.
 
@@ -396,17 +397,17 @@ class MappingSchema(AbstractMappingSchema[t.Dict[str, str]], Schema):
         Returns:
             The resulting expression type.
         """
-        if schema_type not in self._type_mapping_cache:
-            dialect = dialect or self.dialect
+        if schema_type in self._type_mapping_cache:
+            return self._type_mapping_cache[schema_type]
 
-            try:
-                expression = exp.DataType.build(schema_type, dialect=dialect)
-                self._type_mapping_cache[schema_type] = expression
-            except AttributeError:
-                in_dialect = f" in dialect {dialect}" if dialect else ""
-                raise SchemaError(f"Failed to build type '{schema_type}'{in_dialect}.")
+        dialect = dialect or self.dialect
+        try:
+            data_type = exp.DataType.build(schema_type, dialect=dialect)
+        except Exception as e:
+            raise SchemaError(f"Failed to parse type '{schema_type}': {e}") from e
 
-        return self._type_mapping_cache[schema_type]
+        self._type_mapping_cache[schema_type] = data_type
+        return data_type
 
 
 def normalize_name(
