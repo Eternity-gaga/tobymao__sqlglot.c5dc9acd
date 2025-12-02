@@ -42,7 +42,7 @@ def unalias_group(expression: exp.Expression) -> exp.Expression:
     return expression
 
 
-def eliminate_distinct_on(expression: exp.Expression) -> exp.Expression:
+def eliminate_distinct_on(expression: exp.Expression) ->exp.Expression:
     """
     Convert SELECT DISTINCT ON statements to a subquery with a window function.
 
@@ -54,25 +54,26 @@ def eliminate_distinct_on(expression: exp.Expression) -> exp.Expression:
     Returns:
         The transformed expression.
     """
-    if (
-        isinstance(expression, exp.Select)
-        and expression.args.get("distinct")
-        and expression.args["distinct"].args.get("on")
-        and isinstance(expression.args["distinct"].args["on"], exp.Tuple)
-    ):
-        distinct_cols = expression.args["distinct"].pop().args["on"].expressions
-        outer_selects = expression.selects
-        row_number = find_new_name(expression.named_selects, "_row_number")
-        window = exp.Window(this=exp.RowNumber(), partition_by=distinct_cols)
-        order = expression.args.get("order")
-
-        if order:
-            window.set("order", order.pop().copy())
-
-        window = exp.alias_(window, row_number)
-        expression.select(window, copy=False)
-
-        return exp.select(*outer_selects).from_(expression.subquery()).where(f'"{row_number}" = 1')
+    if isinstance(expression, exp.Select) and expression.args.get("distinct") and expression.args["distinct"].args.get("on"):
+        distinct_on = expression.args["distinct"].pop("on")
+        window = exp.Window(
+            this=exp.RowNumber(),
+            partition_by=distinct_on.expressions,
+        )
+        
+        alias = find_new_name(expression.named_selects, "_row_num")
+        expression.select(exp.alias_(window, alias), copy=False)
+        
+        subquery_alias = "_t"
+        outer_select = exp.select(*[
+            exp.column(col.alias_or_name, table=subquery_alias)
+            for col in expression.selects
+            if col.alias_or_name != alias
+        ])
+        
+        return outer_select.from_(
+            expression.subquery(alias=subquery_alias)
+        ).where(exp.column(alias, table=subquery_alias).eq(1))
 
     return expression
 
