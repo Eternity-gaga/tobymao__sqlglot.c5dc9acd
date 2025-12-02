@@ -620,8 +620,11 @@ def to_timestamp(col: ColumnOrName, format: t.Optional[str] = None) -> Column:
     return Column.ensure_col(col).cast("timestamp")
 
 
-def trunc(col: ColumnOrName, format: str) -> Column:
-    return Column.invoke_expression_over_column(col, expression.DateTrunc, unit=lit(format))
+def trunc(col: ColumnOrName, format: str) ->Column:
+    """Truncates the date or timestamp column to the specified format/unit"""
+    return Column.invoke_expression_over_column(
+        col, expression.TimestampTrunc, unit=lit(format)
+    )
 
 
 def date_trunc(format: str, timestamp: ColumnOrName) -> Column:
