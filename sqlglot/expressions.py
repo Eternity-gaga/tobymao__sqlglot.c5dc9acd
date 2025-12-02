@@ -5065,26 +5065,36 @@ def _apply_cte_builder(
     )
 
 
-def _combine(
-    expressions: t.Sequence[t.Optional[ExpOrStr]],
-    operator: t.Type[Connector],
-    dialect: DialectType = None,
-    copy: bool = True,
-    **opts,
-) -> Expression:
-    conditions = [
-        condition(expression, dialect=dialect, copy=copy, **opts)
-        for expression in expressions
-        if expression is not None
-    ]
+def _combine(expressions: t.Sequence[t.Optional[ExpOrStr]], operator: t.
+    Type[Connector], dialect: DialectType=None, copy: bool=True, **opts
+    ) ->Expression:
+    """Combine multiple expressions with a logical operator (AND/OR).
 
-    this, *rest = conditions
-    if rest:
-        this = _wrap(this, Connector)
-    for expression in rest:
-        this = operator(this=this, expression=_wrap(expression, Connector))
+    Args:
+        expressions: Sequence of expressions to combine.
+        operator: The connector type to use (And/Or).
+        dialect: The dialect used to parse input expressions.
+        copy: Whether to copy the expressions.
+        opts: Other options to parse input expressions.
 
-    return this
+    Returns:
+        The combined expression tree.
+    """
+    expressions = [exp for exp in expressions if exp is not None and exp != ""]
+    if not expressions:
+        return NULL
+
+    if len(expressions) == 1:
+        return condition(expressions[0], dialect=dialect, copy=copy, **opts)
+
+    this = condition(expressions[0], dialect=dialect, copy=copy, **opts)
+    expression = condition(expressions[1], dialect=dialect, copy=copy, **opts)
+    result = operator(this=this, expression=expression)
+
+    for exp in expressions[2:]:
+        result = operator(this=result, expression=condition(exp, dialect=dialect, copy=copy, **opts))
+
+    return result
 
 
 def _wrap(expression: E, kind: t.Type[Expression]) -> E | Paren:
