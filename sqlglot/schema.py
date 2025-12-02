@@ -380,9 +380,7 @@ class MappingSchema(AbstractMappingSchema[t.Dict[str, str]], Schema):
         )
 
     def depth(self) -> int:
-        if not self.empty and not self._depth:
-            # The columns themselves are a mapping, but we don't want to include those
-            self._depth = super().depth() - 1
+        """Returns the depth of the schema's nested structure."""
         return self._depth
 
     def _to_data_type(self, schema_type: str, dialect: DialectType = None) -> exp.DataType:
