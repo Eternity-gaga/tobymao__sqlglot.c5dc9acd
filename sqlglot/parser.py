@@ -2996,22 +2996,42 @@ class Parser(metaclass=_Parser):
         return self.expression(exp.Not, this=this) if negate else this
 
     def _parse_in(self, this: t.Optional[exp.Expression], alias: bool = False) -> exp.In:
-        unnest = self._parse_unnest(with_alias=False)
-        if unnest:
-            this = self.expression(exp.In, this=this, unnest=unnest)
-        elif self._match(TokenType.L_PAREN):
-            expressions = self._parse_csv(lambda: self._parse_select_or_expression(alias=alias))
+            unnest = self._parse_unnest(with_alias=False)
+            if unnest:
+                return self.expression(exp.In, this=this, unnest=unnest)
 
-            if len(expressions) == 1 and isinstance(expressions[0], exp.Subqueryable):
-                this = self.expression(exp.In, this=this, query=expressions[0])
+            is_global = self._match_text_seq("GLOBAL")
+            is_local = not is_global and self._match_text_seq("LOCAL")
+
+            if self._match(TokenType.L_PAREN, advance=False):
+                expressions = self._parse_wrapped_csv(self._parse_conjunction)
             else:
-                this = self.expression(exp.In, this=this, expressions=expressions)
+                expressions = None
 
-            self._match_r_paren(this)
-        else:
-            this = self.expression(exp.In, this=this, field=self._parse_field())
+            if not expressions and not self._match(TokenType.SELECT, advance=False):
+                self.raise_error("Expected ) or SELECT after IN")
 
-        return this
+            query = self._parse_select() if not expressions else None
+            table = self._parse_table(schema=True) if self._match_text_seq("TABLE") else None
+
+            if alias:
+                table_alias = self._parse_table_alias()
+                if table_alias:
+                    if query:
+                        query.set("alias", table_alias)
+                    elif table:
+                        table.set("alias", table_alias)
+
+            return self.expression(
+                exp.In,
+                this=this,
+                expressions=expressions,
+                query=query,
+                table=table,
+                unnest=unnest,
+                is_global=is_global,
+                is_local=is_local,
+            )
 
     def _parse_between(self, this: exp.Expression) -> exp.Between:
         low = self._parse_bitwise()
