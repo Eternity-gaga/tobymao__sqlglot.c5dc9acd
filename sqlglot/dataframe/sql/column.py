@@ -27,8 +27,9 @@ class Column:
         if isinstance(expression, exp.Column):
             expression.transform(Spark.normalize_identifier, copy=False)
 
-        self.expression: exp.Expression = expression
-
+    def __hash__(self):
+        """Returns the hash of the underlying SQL expression"""
+        return hash(self.expression)
     def __repr__(self):
         return repr(self.expression)
 
