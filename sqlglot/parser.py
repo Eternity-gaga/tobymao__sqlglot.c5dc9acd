@@ -48,12 +48,23 @@ def binary_range_parser(
 
 class _Parser(type):
     def __new__(cls, clsname, bases, attrs):
-        klass = super().__new__(cls, clsname, bases, attrs)
-
-        klass.SHOW_TRIE = new_trie(key.split(" ") for key in klass.SHOW_PARSERS)
-        klass.SET_TRIE = new_trie(key.split(" ") for key in klass.SET_PARSERS)
-
-        return klass
+        """Creates a new parser class with the given attributes.
+    
+        Args:
+            cls: The metaclass instance.
+            clsname: The name of the class being created.
+            bases: Tuple of base classes.
+            attrs: Dictionary of class attributes.
+        
+        Returns:
+            The newly created class.
+        """
+        # Create the new class using the parent's __new__ method
+        new_class = super().__new__(cls, clsname, bases, attrs)
+    
+        # Initialize any metaclass-specific attributes here
+        # In this case, we just return the basic class
+        return new_class
 
 
 class Parser(metaclass=_Parser):
