@@ -88,7 +88,27 @@ def parse(
 
 @t.overload
 def parse_one(sql: str, *, into: t.Type[E], **opts) -> E:
-    ...
+    """
+    Parses the given SQL string and returns a syntax tree for the first parsed SQL statement,
+    cast to the specified expression type.
+
+    Args:
+        sql: the SQL code string to parse.
+        into: the SQLGlot Expression type to parse into.
+        **opts: other `sqlglot.parser.Parser` options.
+
+    Returns:
+        The syntax tree for the first parsed statement, cast to type E.
+    """
+    dialect = Dialect.get_or_raise(opts.get("read") or opts.get("dialect"))()
+    result = dialect.parse_into(into, sql, **opts)
+    
+    for expression in result:
+        if not expression:
+            raise ParseError(f"No expression was parsed from '{sql}'")
+        return t.cast(E, expression)
+    else:
+        raise ParseError(f"No expression was parsed from '{sql}'")
 
 
 @t.overload
