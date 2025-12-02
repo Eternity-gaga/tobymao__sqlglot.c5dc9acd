@@ -1432,13 +1432,8 @@ class Delete(Expression):
             **opts,
         )
 
-    def returning(
-        self,
-        expression: ExpOrStr,
-        dialect: DialectType = None,
-        copy: bool = True,
-        **opts,
-    ) -> Delete:
+    def returning(self, expression: ExpOrStr, dialect: DialectType=None, copy:
+        bool=True, **opts) ->Delete:
         """
         Set the RETURNING expression. Not supported by all dialects.
 
@@ -1456,16 +1451,15 @@ class Delete(Expression):
         Returns:
             Delete: the modified expression.
         """
-        return _apply_builder(
-            expression=expression,
-            instance=self,
-            arg="returning",
-            prefix="RETURNING",
-            dialect=dialect,
-            copy=copy,
+        instance = maybe_copy(self, copy)
+        returning_expr = maybe_parse(
+            expression,
             into=Returning,
+            dialect=dialect,
             **opts,
         )
+        instance.set("returning", returning_expr)
+        return instance
 
 
 class Drop(Expression):

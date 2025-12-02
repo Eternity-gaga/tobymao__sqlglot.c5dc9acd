@@ -117,7 +117,8 @@ class ShortType(DataType):
 
 
 class ArrayType(DataType):
-    def __init__(self, elementType: DataType, containsNull: bool = True):
+    def __init__(self, elementType: DataType, containsNull: bool=True):
+        """TODO: Implement this function"""
         self.elementType = elementType
         self.containsNull = containsNull
 
