@@ -1961,7 +1961,7 @@ class FreespaceProperty(Property):
 
 
 class InputOutputFormat(Expression):
-    arg_types = {"input_format": False, "output_format": False}
+    arg_types = {'input_format': False, 'output_format': False}
 
 
 class IsolatedLoadingProperty(Property):
