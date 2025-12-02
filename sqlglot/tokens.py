@@ -780,8 +780,20 @@ class Tokenizer(metaclass=_Tokenizer):
         "_prev_token_line",
     )
 
-    def __init__(self) -> None:
-        self.reset()
+    def __init__(self) ->None:
+        """TODO: Implement this function"""
+        self.sql = ""
+        self.size = 0
+        self.tokens = []
+        self._start = 0
+        self._current = 0
+        self._line = 1
+        self._col = 0
+        self._comments = []
+        self._char = ""
+        self._end = False
+        self._peek = ""
+        self._prev_token_line = -1
 
     def reset(self) -> None:
         self.sql = ""
