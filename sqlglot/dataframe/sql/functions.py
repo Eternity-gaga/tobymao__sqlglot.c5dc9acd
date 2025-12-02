@@ -976,7 +976,10 @@ def array_join(
 
 
 def concat(*cols: ColumnOrName) -> Column:
-    return Column.invoke_expression_over_column(None, expression.Concat, expressions=cols)
+    """Concatenates multiple input columns or strings together into a single column."""
+    if len(cols) > 1:
+        return Column.invoke_expression_over_column(cols[0], expression.Concat, expressions=cols[1:])
+    return Column.invoke_expression_over_column(cols[0], expression.Concat)
 
 
 def array_position(col: ColumnOrName, value: ColumnOrLiteral) -> Column:
