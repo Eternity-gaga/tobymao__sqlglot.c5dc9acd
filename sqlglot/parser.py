@@ -983,33 +983,42 @@ class Parser(metaclass=_Parser):
                 errors=merge_errors(self.errors),
             )
 
-    def raise_error(self, message: str, token: t.Optional[Token] = None) -> None:
+    def raise_error(self, message: str, token: t.Optional[Token]=None) ->None:
         """
         Appends an error in the list of recorded errors or raises it, depending on the chosen
         error level setting.
         """
-        token = token or self._curr or self._prev or Token.string("")
-        start = token.start
-        end = token.end + 1
-        start_context = self.sql[max(start - self.error_message_context, 0) : start]
-        highlight = self.sql[start:end]
-        end_context = self.sql[end : end + self.error_message_context]
+        if self.error_level == ErrorLevel.IGNORE:
+            return
 
-        error = ParseError.new(
-            f"{message}. Line {token.line}, Col: {token.col}.\n"
-            f"  {start_context}\033[4m{highlight}\033[0m{end_context}",
-            description=message,
-            line=token.line,
-            col=token.col,
-            start_context=start_context,
-            highlight=highlight,
-            end_context=end_context,
+        start = token.start if token else 0
+        end = token.end if token else 0
+        sql = self.sql[start - self.error_message_context : end + self.error_message_context]
+
+        error = ParseError(
+            message,
+            errors=[{
+                "description": message,
+                "line": token.line if token else 0,
+                "col": token.col if token else 0,
+                "start_context": sql[:self.error_message_context],
+                "highlight": token.text if token else "",
+                "end_context": sql[-self.error_message_context:] if token else "",
+            }],
         )
 
-        if self.error_level == ErrorLevel.IMMEDIATE:
-            raise error
-
-        self.errors.append(error)
+        if self.error_level == ErrorLevel.WARN:
+            self.errors.append(error)
+        else:
+            if self.error_level == ErrorLevel.RAISE:
+                self.errors.append(error)
+                if len(self.errors) >= self.max_errors:
+                    raise ParseError(
+                        concat_messages(self.errors, self.max_errors),
+                        errors=merge_errors(self.errors),
+                    )
+            else:  # IMMEDIATE
+                raise error
 
     def expression(
         self, exp_class: t.Type[E], comments: t.Optional[t.List[str]] = None, **kwargs
