@@ -111,8 +111,10 @@ def sumDistinct(col: ColumnOrName) -> Column:
     return sum_distinct(col)
 
 
-def sum_distinct(col: ColumnOrName) -> Column:
-    raise NotImplementedError("Sum distinct is not currently implemented")
+def sum_distinct(col: ColumnOrName) ->Column:
+    """TODO: Implement this function"""
+    column = Column.ensure_col(col)
+    return Column(expression.Sum(this=expression.Distinct(expressions=[column.expression])))
 
 
 def product(col: ColumnOrName) -> Column:
