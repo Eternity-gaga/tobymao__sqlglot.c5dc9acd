@@ -146,9 +146,21 @@ class DataFrame:
     def _ensure_list_of_columns(self, cols):
         return Column.ensure_cols(ensure_list(cols))
 
-    def _ensure_and_normalize_cols(self, cols, expression: t.Optional[exp.Select] = None):
+    def _ensure_and_normalize_cols(self, cols, expression: t.Optional[exp.
+        Select]=None):
+        """Ensures the columns are properly converted to Column objects and normalized against the expression.
+    
+        Args:
+            cols: The columns to ensure and normalize
+            expression: Optional expression to normalize against. Uses self.expression if None.
+    
+        Returns:
+            List of normalized Column objects
+        """
         cols = self._ensure_list_of_columns(cols)
-        normalize(self.spark, expression or self.expression, cols)
+        expression = expression or self.expression
+        for col in cols:
+            normalize(self.spark, expression, col)
         return cols
 
     def _ensure_and_normalize_col(self, col):
