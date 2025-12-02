@@ -5547,9 +5547,8 @@ def to_table(sql_path: None, **kwargs) -> None:
     ...
 
 
-def to_table(
-    sql_path: t.Optional[str | Table], dialect: DialectType = None, **kwargs
-) -> t.Optional[Table]:
+def to_table(sql_path: t.Optional[str | Table], dialect: DialectType=None,
+    **kwargs) ->t.Optional[Table]:
     """
     Create a table expression from a `[catalog].[schema].[table]` sql path. Catalog and schema are optional.
     If a table is passed in then that table is returned.
@@ -5562,17 +5561,24 @@ def to_table(
     Returns:
         A table expression.
     """
-    if sql_path is None or isinstance(sql_path, Table):
+    if sql_path is None:
+        return None
+        
+    if isinstance(sql_path, Table):
         return sql_path
+        
     if not isinstance(sql_path, str):
-        raise ValueError(f"Invalid type provided for a table: {type(sql_path)}")
-
-    table = maybe_parse(sql_path, into=Table, dialect=dialect)
-    if table:
-        for k, v in kwargs.items():
-            table.set(k, v)
-
-    return table
+        raise ValueError(f"Invalid type provided for table: {type(sql_path)}")
+        
+    parts = sql_path.split('.')
+    parts.reverse()
+    
+    # Extract components from the path
+    this = parts[0] if parts else None
+    db = parts[1] if len(parts) > 1 else None
+    catalog = parts[2] if len(parts) > 2 else None
+    
+    return table_(this, db=db, catalog=catalog, **kwargs)
 
 
 def to_column(sql_path: str | Column, **kwargs) -> Column:
