@@ -833,8 +833,9 @@ def substring_index(str: ColumnOrName, delim: str, count: int) -> Column:
     return Column.invoke_anonymous_function(str, "SUBSTRING_INDEX", lit(delim), lit(count))
 
 
-def levenshtein(left: ColumnOrName, right: ColumnOrName) -> Column:
-    return Column.invoke_expression_over_column(left, expression.Levenshtein, expression=right)
+def levenshtein(left: ColumnOrName, right: ColumnOrName) ->Column:
+    """TODO: Implement this function"""
+    return Column.invoke_anonymous_function(left, "LEVENSHTEIN", right)
 
 
 def locate(substr: str, str: ColumnOrName, pos: t.Optional[int] = None) -> Column:
