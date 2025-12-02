@@ -644,14 +644,16 @@ def from_unixtime(col: ColumnOrName, format: t.Optional[str] = None) -> Column:
     return Column.invoke_expression_over_column(col, expression.UnixToStr)
 
 
-def unix_timestamp(
-    timestamp: t.Optional[ColumnOrName] = None, format: t.Optional[str] = None
-) -> Column:
-    if format is not None:
+def unix_timestamp(timestamp: t.Optional[ColumnOrName]=None, format: t.
+    Optional[str]=None) ->Column:
+    """Converts time string with given pattern to Unix timestamp (in seconds)"""
+    if timestamp is not None and format is not None:
         return Column.invoke_expression_over_column(
             timestamp, expression.StrToUnix, format=lit(format)
         )
-    return Column.invoke_expression_over_column(timestamp, expression.StrToUnix)
+    elif timestamp is not None:
+        return Column.invoke_expression_over_column(timestamp, expression.TimeToUnix)
+    return Column.invoke_expression_over_column(None, expression.UnixCurrentTimestamp)
 
 
 def from_utc_timestamp(timestamp: ColumnOrName, tz: ColumnOrName) -> Column:
