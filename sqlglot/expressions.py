@@ -2075,7 +2075,7 @@ class RowFormatDelimitedProperty(Property):
 
 
 class RowFormatSerdeProperty(Property):
-    arg_types = {"this": True, "serde_properties": False}
+    arg_types = {'this': True, 'serde_properties': False}
 
 
 # https://spark.apache.org/docs/3.1.2/sql-ref-syntax-qry-select-transform.html
