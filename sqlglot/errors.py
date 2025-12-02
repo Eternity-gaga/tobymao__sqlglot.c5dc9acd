@@ -89,5 +89,9 @@ def concat_messages(errors: t.Sequence[t.Any], maximum: int) -> str:
     return "\n\n".join(msg)
 
 
-def merge_errors(errors: t.Sequence[ParseError]) -> t.List[t.Dict[str, t.Any]]:
-    return [e_dict for error in errors for e_dict in error.errors]
+def merge_errors(errors: t.Sequence[ParseError]) ->t.List[t.Dict[str, t.Any]]:
+    """Combine all error dictionaries from multiple ParseError instances into a single list"""
+    result = []
+    for error in errors:
+        result.extend(error.errors)
+    return result
