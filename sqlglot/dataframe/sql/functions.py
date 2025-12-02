@@ -356,6 +356,7 @@ def coalesce(*cols: ColumnOrName) -> Column:
 
 
 def corr(col1: ColumnOrName, col2: ColumnOrName) -> Column:
+    """Calculates the correlation coefficient between two columns"""
     return Column.invoke_anonymous_function(col1, "CORR", col2)
 
 
