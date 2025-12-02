@@ -2318,11 +2318,15 @@ class Generator:
         return self.binary(expression, "ILIKE ANY")
 
     def is_sql(self, expression: exp.Is) -> str:
-        if not self.IS_BOOL_ALLOWED and isinstance(expression.expression, exp.Boolean):
-            return self.sql(
-                expression.this if expression.expression.this else exp.not_(expression.this)
-            )
-        return self.binary(expression, "IS")
+        this = self.sql(expression, "this")
+        expression_sql = self.sql(expression, "expression")
+    
+        if isinstance(expression.expression, exp.Boolean):
+            if not self.IS_BOOL_ALLOWED:
+                self.unsupported("Boolean comparison with IS is not supported")
+                return f"{this} = {expression_sql}"
+            
+        return f"{this} IS {expression_sql}"
 
     def like_sql(self, expression: exp.Like) -> str:
         return self.binary(expression, "LIKE")
