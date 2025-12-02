@@ -695,6 +695,7 @@ def session_window(timeColumn: ColumnOrName, gapDuration: ColumnOrName) -> Colum
 
 
 def crc32(col: ColumnOrName) -> Column:
+    """Computes the cyclic redundancy check value (CRC32) of a binary column and returns the value as a bigint."""
     column = col if isinstance(col, Column) else lit(col)
     return Column.invoke_anonymous_function(column, "CRC32")
 
