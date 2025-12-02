@@ -1175,17 +1175,23 @@ class ColumnPosition(Expression):
 
 
 class ColumnDef(Expression):
-    arg_types = {
-        "this": True,
-        "kind": False,
-        "constraints": False,
-        "exists": False,
-        "position": False,
-    }
+    arg_types = {'this': True, 'kind': False, 'constraints': False,
+        'exists': False, 'position': False}
 
     @property
     def constraints(self) -> t.List[ColumnConstraint]:
-        return self.args.get("constraints") or []
+        """Returns the list of constraints defined on this column.
+        
+        Returns:
+            A list of ColumnConstraint objects. If no constraints are defined,
+            returns an empty list.
+        """
+        constraints = self.args.get("constraints")
+        if constraints is None:
+            return []
+        if isinstance(constraints, list):
+            return constraints
+        return [constraints]
 
 
 class AlterColumn(Expression):
