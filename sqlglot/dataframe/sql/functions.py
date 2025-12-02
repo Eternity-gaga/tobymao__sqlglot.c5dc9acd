@@ -226,6 +226,7 @@ def tan(col: ColumnOrName) -> Column:
 
 
 def tanh(col: ColumnOrName) -> Column:
+    """Computes the hyperbolic tangent of the given column"""
     return Column.invoke_anonymous_function(col, "TANH")
 
 
