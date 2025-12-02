@@ -850,7 +850,8 @@ def lpad(col: ColumnOrName, len: int, pad: str) -> Column:
     return Column.invoke_anonymous_function(col, "LPAD", lit(len), lit(pad))
 
 
-def rpad(col: ColumnOrName, len: int, pad: str) -> Column:
+def rpad(col: ColumnOrName, len: int, pad: str) ->Column:
+    """Right-pads the string column to a length of `len` characters with the string `pad`"""
     return Column.invoke_anonymous_function(col, "RPAD", lit(len), lit(pad))
 
 
