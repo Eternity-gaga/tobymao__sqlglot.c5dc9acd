@@ -5381,9 +5381,8 @@ def condition(
     )
 
 
-def and_(
-    *expressions: t.Optional[ExpOrStr], dialect: DialectType = None, copy: bool = True, **opts
-) -> Condition:
+def and_(*expressions: t.Optional[ExpOrStr], dialect: DialectType=None,
+    copy: bool=True, **opts) ->Condition:
     """
     Combine multiple conditions with an AND logical operator.
 
