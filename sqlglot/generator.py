@@ -2570,11 +2570,11 @@ class Generator:
         return ""
 
     def clusteredbyproperty_sql(self, expression: exp.ClusteredByProperty) -> str:
-        expressions = self.expressions(expression, key="expressions", flat=True)
-        sorted_by = self.expressions(expression, key="sorted_by", flat=True)
-        sorted_by = f" SORTED BY ({sorted_by})" if sorted_by else ""
+        columns = self.expressions(expression, flat=True)
+        sorted = " SORTED" if expression.args.get("sorted") else ""
         buckets = self.sql(expression, "buckets")
-        return f"CLUSTERED BY ({expressions}){sorted_by} INTO {buckets} BUCKETS"
+        buckets = f" INTO {buckets} BUCKETS" if buckets else ""
+        return f"CLUSTERED BY ({columns}){sorted}{buckets}"
 
     def anyvalue_sql(self, expression: exp.AnyValue) -> str:
         this = self.sql(expression, "this")
