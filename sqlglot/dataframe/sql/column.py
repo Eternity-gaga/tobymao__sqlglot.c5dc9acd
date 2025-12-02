@@ -117,11 +117,12 @@ class Column:
     def ensure_col(cls, value: t.Optional[t.Union[ColumnOrLiteral, exp.Expression]]) -> Column:
         return cls(value)
 
-    @classmethod
-    def ensure_cols(cls, args: t.List[t.Union[ColumnOrLiteral, exp.Expression]]) -> t.List[Column]:
-        return [cls.ensure_col(x) if not isinstance(x, Column) else x for x in args]
-
-    @classmethod
+    def _lit(cls, value: ColumnOrLiteral) ->Column:
+        """Convert a Python literal to a SQL expression and wrap it in a Column"""
+        if isinstance(value, dict):
+            columns = [cls._lit(v).alias(k).expression for k, v in value.items()]
+            return cls(exp.Struct(expressions=columns))
+        return cls(exp.convert(value))
     def _lit(cls, value: ColumnOrLiteral) -> Column:
         if isinstance(value, dict):
             columns = [cls._lit(v).alias(k).expression for k, v in value.items()]
