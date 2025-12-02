@@ -3519,25 +3519,10 @@ class Parser(metaclass=_Parser):
 
         return self.expression(exp.ColumnDef, this=this, kind=kind, constraints=constraints)
 
-    def _parse_auto_increment(
-        self,
-    ) -> exp.GeneratedAsIdentityColumnConstraint | exp.AutoIncrementColumnConstraint:
-        start = None
-        increment = None
-
-        if self._match(TokenType.L_PAREN, advance=False):
-            args = self._parse_wrapped_csv(self._parse_bitwise)
-            start = seq_get(args, 0)
-            increment = seq_get(args, 1)
-        elif self._match_text_seq("START"):
-            start = self._parse_bitwise()
-            self._match_text_seq("INCREMENT")
-            increment = self._parse_bitwise()
-
-        if start and increment:
-            return exp.GeneratedAsIdentityColumnConstraint(start=start, increment=increment)
-
-        return exp.AutoIncrementColumnConstraint()
+    def _parse_auto_increment(self) -> (exp.GeneratedAsIdentityColumnConstraint | exp.AutoIncrementColumnConstraint):
+        if self._match_text_seq("GENERATED", "ALWAYS"):
+            return self.expression(exp.GeneratedAsIdentityColumnConstraint, this=True)
+        return self.expression(exp.AutoIncrementColumnConstraint)
 
     def _parse_compress(self) -> exp.CompressColumnConstraint:
         if self._match(TokenType.L_PAREN, advance=False):
