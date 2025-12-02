@@ -12,33 +12,27 @@ if t.TYPE_CHECKING:
     from sqlglot.dataframe.sql._typing import ColumnOrLiteral
     from sqlglot.dataframe.sql.window import WindowSpec
 
-
 class Column:
     def __init__(self, expression: t.Optional[t.Union[ColumnOrLiteral, exp.Expression]]):
-        if isinstance(expression, Column):
-            expression = expression.expression  # type: ignore
-        elif expression is None or not isinstance(expression, (str, exp.Expression)):
-            expression = self._lit(expression).expression  # type: ignore
-
-        expression = sqlglot.maybe_parse(expression, dialect="spark")
         if expression is None:
-            raise ValueError(f"Could not parse {expression}")
-
-        if isinstance(expression, exp.Column):
-            expression.transform(Spark.normalize_identifier, copy=False)
-
-        self.expression: exp.Expression = expression
+            self.expression = exp.Column(this="")
+        elif isinstance(expression, Column):
+            self.expression = expression.expression.copy()
+        elif isinstance(expression, exp.Expression):
+            self.expression = expression.copy()
+        else:
+            self.expression = exp.Literal(this=expression, is_string=isinstance(expression, str))
 
     def __repr__(self):
-        return repr(self.expression)
+        return f"Column<{self.expression.sql()}>"
 
     def __hash__(self):
-        return hash(self.expression)
+        return hash(self.expression.sql())
 
-    def __eq__(self, other: ColumnOrLiteral) -> Column:  # type: ignore
+    def __eq__(self, other: ColumnOrLiteral) -> Column:
         return self.binary_op(exp.EQ, other)
 
-    def __ne__(self, other: ColumnOrLiteral) -> Column:  # type: ignore
+    def __ne__(self, other: ColumnOrLiteral) -> Column:
         return self.binary_op(exp.NEQ, other)
 
     def __gt__(self, other: ColumnOrLiteral) -> Column:
@@ -99,10 +93,10 @@ class Column:
         return self.inverse_binary_op(exp.Mod, other)
 
     def __pow__(self, power: ColumnOrLiteral, modulo=None):
-        return Column(exp.Pow(this=self.expression, expression=Column(power).expression))
+        return self.binary_op(exp.Pow, power)
 
     def __rpow__(self, power: ColumnOrLiteral):
-        return Column(exp.Pow(this=Column(power).expression, expression=self.expression))
+        return self.inverse_binary_op(exp.Pow, power)
 
     def __invert__(self):
         return self.unary_op(exp.Not)
@@ -114,63 +108,40 @@ class Column:
         return self.inverse_binary_op(exp.Or, other)
 
     @classmethod
-    def ensure_col(cls, value: t.Optional[t.Union[ColumnOrLiteral, exp.Expression]]) -> Column:
-        return cls(value)
+    def ensure_col(cls, value: t.Optional[t.Union[ColumnOrLiteral, exp.Expression]]):
+        if isinstance(value, Column):
+            return value
+        return Column(value)
 
     @classmethod
     def ensure_cols(cls, args: t.List[t.Union[ColumnOrLiteral, exp.Expression]]) -> t.List[Column]:
-        return [cls.ensure_col(x) if not isinstance(x, Column) else x for x in args]
+        return [cls.ensure_col(arg) for arg in args]
 
     @classmethod
     def _lit(cls, value: ColumnOrLiteral) -> Column:
-        if isinstance(value, dict):
-            columns = [cls._lit(v).alias(k).expression for k, v in value.items()]
-            return cls(exp.Struct(expressions=columns))
-        return cls(exp.convert(value))
+        return Column(exp.Literal(this=value, is_string=isinstance(value, str)))
 
     @classmethod
-    def invoke_anonymous_function(
-        cls, column: t.Optional[ColumnOrLiteral], func_name: str, *args: t.Optional[ColumnOrLiteral]
-    ) -> Column:
-        columns = [] if column is None else [cls.ensure_col(column)]
-        column_args = [cls.ensure_col(arg) for arg in args]
-        expressions = [x.expression for x in columns + column_args]
-        new_expression = exp.Anonymous(this=func_name.upper(), expressions=expressions)
-        return Column(new_expression)
+    def invoke_anonymous_function(cls, column: t.Optional[ColumnOrLiteral], func_name: str, *args: t.Optional[ColumnOrLiteral]) -> Column:
+        column = cls.ensure_col(column)
+        args = [cls.ensure_col(arg) for arg in args]
+        return Column(exp.Anonymous(this=func_name, expressions=[column.expression] + [arg.expression for arg in args]))
 
     @classmethod
-    def invoke_expression_over_column(
-        cls, column: t.Optional[ColumnOrLiteral], callable_expression: t.Callable, **kwargs
-    ) -> Column:
-        ensured_column = None if column is None else cls.ensure_col(column)
-        ensure_expression_values = {
-            k: [Column.ensure_col(x).expression for x in v]
-            if is_iterable(v)
-            else Column.ensure_col(v).expression
-            for k, v in kwargs.items()
-            if v is not None
-        }
-        new_expression = (
-            callable_expression(**ensure_expression_values)
-            if ensured_column is None
-            else callable_expression(
-                this=ensured_column.column_expression, **ensure_expression_values
-            )
-        )
-        return Column(new_expression)
+    def invoke_expression_over_column(cls, column: t.Optional[ColumnOrLiteral], callable_expression: t.Callable, **kwargs) -> Column:
+        column = cls.ensure_col(column)
+        return Column(callable_expression(column.expression, **kwargs))
 
     def binary_op(self, klass: t.Callable, other: ColumnOrLiteral, **kwargs) -> Column:
-        return Column(
-            klass(this=self.column_expression, expression=Column(other).column_expression, **kwargs)
-        )
+        other = self.ensure_col(other)
+        return Column(klass(this=self.expression, expression=other.expression, **kwargs))
 
     def inverse_binary_op(self, klass: t.Callable, other: ColumnOrLiteral, **kwargs) -> Column:
-        return Column(
-            klass(this=Column(other).column_expression, expression=self.column_expression, **kwargs)
-        )
+        other = self.ensure_col(other)
+        return Column(klass(this=other.expression, expression=self.expression, **kwargs))
 
     def unary_op(self, klass: t.Callable, **kwargs) -> Column:
-        return Column(klass(this=self.column_expression, **kwargs))
+        return Column(klass(this=self.expression, **kwargs))
 
     @property
     def is_alias(self):
@@ -181,146 +152,115 @@ class Column:
         return isinstance(self.expression, exp.Column)
 
     @property
-    def column_expression(self) -> t.Union[exp.Column, exp.Literal]:
-        return self.expression.unalias()
+    def column_expression(self) -> exp.Column:
+        if isinstance(self.expression, exp.Column):
+            return self.expression
+        return exp.Column(this=self.expression)
 
     @property
     def alias_or_name(self) -> str:
-        return self.expression.alias_or_name
+        if isinstance(self.expression, exp.Alias):
+            return self.expression.alias
+        if isinstance(self.expression, exp.Column):
+            return self.expression.this
+        return ""
 
     @classmethod
     def ensure_literal(cls, value) -> Column:
-        from sqlglot.dataframe.sql.functions import lit
-
-        if isinstance(value, cls):
-            value = value.expression
-        if not isinstance(value, exp.Literal):
-            return lit(value)
-        return Column(value)
+        if isinstance(value, Column):
+            return value
+        return cls._lit(value)
 
     def copy(self) -> Column:
         return Column(self.expression.copy())
 
     def set_table_name(self, table_name: str, copy=False) -> Column:
-        expression = self.expression.copy() if copy else self.expression
-        expression.set("table", exp.to_identifier(table_name))
-        return Column(expression)
+        if copy:
+            new_col = self.copy()
+            new_col.set_table_name(table_name)
+            return new_col
+        if isinstance(self.expression, exp.Column):
+            self.expression.args["table"] = exp.Identifier(this=table_name)
+        return self
 
     def sql(self, **kwargs) -> str:
-        return self.expression.sql(**{"dialect": "spark", **kwargs})
+        return self.expression.sql(**kwargs)
 
     def alias(self, name: str) -> Column:
-        new_expression = exp.alias_(self.column_expression, name)
-        return Column(new_expression)
+        return Column(exp.Alias(this=self.expression, alias=exp.Identifier(this=name)))
 
     def asc(self) -> Column:
-        new_expression = exp.Ordered(this=self.column_expression, desc=False, nulls_first=True)
-        return Column(new_expression)
+        return Column(exp.Ordered(this=self.expression, desc=False))
 
     def desc(self) -> Column:
-        new_expression = exp.Ordered(this=self.column_expression, desc=True, nulls_first=False)
-        return Column(new_expression)
+        return Column(exp.Ordered(this=self.expression, desc=True))
 
     asc_nulls_first = asc
 
     def asc_nulls_last(self) -> Column:
-        new_expression = exp.Ordered(this=self.column_expression, desc=False, nulls_first=False)
-        return Column(new_expression)
+        return Column(exp.Ordered(this=self.expression, desc=False, nulls_first=False))
 
     def desc_nulls_first(self) -> Column:
-        new_expression = exp.Ordered(this=self.column_expression, desc=True, nulls_first=True)
-        return Column(new_expression)
+        return Column(exp.Ordered(this=self.expression, desc=True, nulls_first=True))
 
     desc_nulls_last = desc
 
     def when(self, condition: Column, value: t.Any) -> Column:
-        from sqlglot.dataframe.sql.functions import when
-
-        column_with_if = when(condition, value)
-        if not isinstance(self.expression, exp.Case):
-            return column_with_if
-        new_column = self.copy()
-        new_column.expression.args["ifs"].extend(column_with_if.expression.args["ifs"])
-        return new_column
+        return Column(exp.If(this=condition.expression, true=self.ensure_literal(value).expression, false=self.expression))
 
     def otherwise(self, value: t.Any) -> Column:
-        from sqlglot.dataframe.sql.functions import lit
-
-        true_value = value if isinstance(value, Column) else lit(value)
-        new_column = self.copy()
-        new_column.expression.set("default", true_value.column_expression)
-        return new_column
+        return Column(exp.If(this=exp.Or(this=exp.Is(this=self.expression, expression=exp.Null())), true=self.ensure_literal(value).expression, false=self.expression))
 
     def isNull(self) -> Column:
-        new_expression = exp.Is(this=self.column_expression, expression=exp.Null())
-        return Column(new_expression)
+        return self.unary_op(exp.Is, expression=exp.Null())
 
     def isNotNull(self) -> Column:
-        new_expression = exp.Not(this=exp.Is(this=self.column_expression, expression=exp.Null()))
-        return Column(new_expression)
+        return self.unary_op(exp.Is, expression=exp.Not(this=exp.Null()))
 
-    def cast(self, dataType: t.Union[str, DataType]) -> Column:
-        """
-        Functionality Difference: PySpark cast accepts a datatype instance of the datatype class
-        Sqlglot doesn't currently replicate this class so it only accepts a string
-        """
+    def cast(self, dataType: t.Union[str, DataType]):
         if isinstance(dataType, DataType):
-            dataType = dataType.simpleString()
-        return Column(exp.cast(self.column_expression, dataType, dialect="spark"))
+            dataType = str(dataType)
+        return Column(exp.Cast(this=self.expression, to=exp.DataType(this=dataType)))
 
     def startswith(self, value: t.Union[str, Column]) -> Column:
-        value = self._lit(value) if not isinstance(value, Column) else value
-        return self.invoke_anonymous_function(self, "STARTSWITH", value)
+        if isinstance(value, str):
+            value = self._lit(value)
+        return self.binary_op(exp.StartsWith, value)
 
     def endswith(self, value: t.Union[str, Column]) -> Column:
-        value = self._lit(value) if not isinstance(value, Column) else value
-        return self.invoke_anonymous_function(self, "ENDSWITH", value)
+        if isinstance(value, str):
+            value = self._lit(value)
+        return self.binary_op(exp.EndsWith, value)
 
     def rlike(self, regexp: str) -> Column:
-        return self.invoke_expression_over_column(
-            column=self, callable_expression=exp.RegexpLike, expression=self._lit(regexp).expression
-        )
+        return self.binary_op(exp.RegexpLike, self._lit(regexp))
 
     def like(self, other: str):
-        return self.invoke_expression_over_column(
-            self, exp.Like, expression=self._lit(other).expression
-        )
+        return self.binary_op(exp.Like, self._lit(other))
 
     def ilike(self, other: str):
-        return self.invoke_expression_over_column(
-            self, exp.ILike, expression=self._lit(other).expression
-        )
+        return self.binary_op(exp.ILike, self._lit(other))
 
     def substr(self, startPos: t.Union[int, Column], length: t.Union[int, Column]) -> Column:
-        startPos = self._lit(startPos) if not isinstance(startPos, Column) else startPos
-        length = self._lit(length) if not isinstance(length, Column) else length
-        return Column.invoke_expression_over_column(
-            self, exp.Substring, start=startPos.expression, length=length.expression
-        )
+        start_col = self.ensure_literal(startPos) if isinstance(startPos, int) else startPos
+        length_col = self.ensure_literal(length) if isinstance(length, int) else length
+        return Column(exp.Substring(this=self.expression, start=start_col.expression, length=length_col.expression))
 
     def isin(self, *cols: t.Union[ColumnOrLiteral, t.Iterable[ColumnOrLiteral]]):
-        columns = flatten(cols) if isinstance(cols[0], (list, set, tuple)) else cols  # type: ignore
-        expressions = [self._lit(x).expression for x in columns]
-        return Column.invoke_expression_over_column(self, exp.In, expressions=expressions)  # type: ignore
+        if len(cols) == 1 and is_iterable(cols[0]):
+            cols = cols[0]
+        cols = [self.ensure_literal(col) for col in cols]
+        return Column(exp.In(this=self.expression, expressions=[col.expression for col in cols]))
 
-    def between(
-        self,
-        lowerBound: t.Union[ColumnOrLiteral],
-        upperBound: t.Union[ColumnOrLiteral],
-    ) -> Column:
-        lower_bound_exp = (
-            self._lit(lowerBound) if not isinstance(lowerBound, Column) else lowerBound
-        )
-        upper_bound_exp = (
-            self._lit(upperBound) if not isinstance(upperBound, Column) else upperBound
-        )
-        return Column(
-            exp.Between(
-                this=self.column_expression,
-                low=lower_bound_exp.expression,
-                high=upper_bound_exp.expression,
-            )
-        )
+    def between(self, lowerBound: t.Union[ColumnOrLiteral], upperBound: t.Union[ColumnOrLiteral]) -> Column:
+        lower = self.ensure_literal(lowerBound)
+        upper = self.ensure_literal(upperBound)
+        return Column(exp.Between(this=self.expression, low=lower.expression, high=upper.expression))
+
+    def over(self, window: WindowSpec) -> Column:
+        window_expression = window.expression.copy()
+        window_expression.set("this", self.column_expression)
+        return Column(window_expression)
 
     def over(self, window: WindowSpec) -> Column:
         window_expression = window.expression.copy()
