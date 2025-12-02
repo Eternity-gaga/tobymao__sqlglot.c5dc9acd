@@ -72,12 +72,13 @@ def _add_date_sql(self: generator.Generator, expression: exp.DateAdd | exp.DateS
 def _date_diff_sql(self: generator.Generator, expression: exp.DateDiff) -> str:
     unit = expression.text("unit").upper()
 
-    factor = TIME_DIFF_FACTOR.get(unit)
-    if factor is not None:
-        left = self.sql(expression, "this")
-        right = self.sql(expression, "expression")
-        sec_diff = f"UNIX_TIMESTAMP({left}) - UNIX_TIMESTAMP({right})"
-        return f"({sec_diff}){factor}" if factor else sec_diff
+def _str_to_date(self: generator.Generator, expression: exp.StrToDate) ->str:
+    """Convert a string to a date using the specified format"""
+    this = self.sql(expression, "this")
+    time_format = self.format_time(expression)
+    if time_format not in (Hive.TIME_FORMAT, Hive.DATE_FORMAT):
+        this = f"FROM_UNIXTIME(UNIX_TIMESTAMP({this}, {time_format}))"
+    return f"CAST({this} AS DATE)"
 
     sql_func = "MONTHS_BETWEEN" if unit in DIFF_MONTH_SWITCH else "DATEDIFF"
     _, multiplier = DATE_DELTA_INTERVAL.get(unit, ("", 1))
