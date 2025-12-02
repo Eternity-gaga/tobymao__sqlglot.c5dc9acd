@@ -780,9 +780,9 @@ def decode(col: ColumnOrName, charset: str) -> Column:
     )
 
 
-def encode(col: ColumnOrName, charset: str) -> Column:
+def decode(col: ColumnOrName, charset: str) -> Column:
     return Column.invoke_expression_over_column(
-        col, expression.Encode, charset=expression.Literal.string(charset)
+        col, expression.Decode, charset=expression.Literal.string(charset)
     )
 
 
