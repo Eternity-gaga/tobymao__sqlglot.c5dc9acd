@@ -673,13 +673,9 @@ ExpOrStr = t.Union[str, Expression]
 
 
 class Condition(Expression):
-    def and_(
-        self,
-        *expressions: t.Optional[ExpOrStr],
-        dialect: DialectType = None,
-        copy: bool = True,
-        **opts,
-    ) -> Condition:
+
+    def and_(self, *expressions: t.Optional[ExpOrStr], dialect: DialectType
+        =None, copy: bool=True, **opts) ->Condition:
         """
         AND this condition with one or multiple expressions.
 
@@ -699,13 +695,8 @@ class Condition(Expression):
         """
         return and_(self, *expressions, dialect=dialect, copy=copy, **opts)
 
-    def or_(
-        self,
-        *expressions: t.Optional[ExpOrStr],
-        dialect: DialectType = None,
-        copy: bool = True,
-        **opts,
-    ) -> Condition:
+    def or_(self, *expressions: t.Optional[ExpOrStr], dialect: DialectType=
+        None, copy: bool=True, **opts) ->Condition:
         """
         OR this condition with one or multiple expressions.
 
@@ -725,7 +716,7 @@ class Condition(Expression):
         """
         return or_(self, *expressions, dialect=dialect, copy=copy, **opts)
 
-    def not_(self, copy: bool = True):
+    def not_(self, copy: bool=True):
         """
         Wrap this condition with NOT.
 
@@ -741,42 +732,32 @@ class Condition(Expression):
         """
         return not_(self, copy=copy)
 
-    def as_(
-        self,
-        alias: str | Identifier,
-        quoted: t.Optional[bool] = None,
-        dialect: DialectType = None,
-        copy: bool = True,
-        **opts,
-    ) -> Alias:
+    def as_(self, alias: (str | Identifier), quoted: t.Optional[bool]=None,
+        dialect: DialectType=None, copy: bool=True, **opts) ->Alias:
+        """Return an aliased version of this condition."""
         return alias_(self, alias, quoted=quoted, dialect=dialect, copy=copy, **opts)
 
-    def _binop(self, klass: t.Type[E], other: t.Any, reverse: bool = False) -> E:
-        this = self.copy()
-        other = convert(other, copy=True)
-        if not isinstance(this, klass) and not isinstance(other, klass):
-            this = _wrap(this, Binary)
-            other = _wrap(other, Binary)
+    def _binop(self, klass: t.Type[E], other: t.Any, reverse: bool=False) ->E:
+        """Helper method for binary operations."""
+        this = maybe_copy(self, copy=True)
+        expression = convert(other)
         if reverse:
-            return klass(this=other, expression=this)
-        return klass(this=this, expression=other)
+            this, expression = expression, this
+        return klass(this=this, expression=expression)
 
-    def __getitem__(self, other: ExpOrStr | t.Tuple[ExpOrStr]):
-        return Bracket(
-            this=self.copy(), expressions=[convert(e, copy=True) for e in ensure_list(other)]
-        )
+    def __getitem__(self, other: (ExpOrStr | t.Tuple[ExpOrStr])):
+        """Create a bracket expression with this condition as the left side."""
+        if isinstance(other, tuple):
+            return Bracket(this=self, expressions=[convert(o) for o in other])
+        return Bracket(this=self, expressions=[convert(other)])
 
-    def isin(
-        self,
-        *expressions: t.Any,
-        query: t.Optional[ExpOrStr] = None,
-        unnest: t.Optional[ExpOrStr] | t.Collection[ExpOrStr] = None,
-        copy: bool = True,
-        **opts,
-    ) -> In:
+    def isin(self, *expressions: t.Any, query: t.Optional[ExpOrStr]=None,
+        unnest: (t.Optional[ExpOrStr] | t.Collection[ExpOrStr])=None, copy:
+        bool=True, **opts) ->In:
+        """Create an IN expression with this condition as the left side."""
         return In(
             this=maybe_copy(self, copy),
-            expressions=[convert(e, copy=copy) for e in expressions],
+            expressions=[convert(e) for e in expressions],
             query=maybe_parse(query, copy=copy, **opts) if query else None,
             unnest=Unnest(
                 expressions=[
@@ -787,102 +768,134 @@ class Condition(Expression):
             else None,
         )
 
-    def between(self, low: t.Any, high: t.Any, copy: bool = True, **opts) -> Between:
+    def between(self, low: t.Any, high: t.Any, copy: bool=True, **opts
+        ) ->Between:
+        """Create a BETWEEN expression with this condition as the subject."""
         return Between(
             this=maybe_copy(self, copy),
-            low=convert(low, copy=copy, **opts),
-            high=convert(high, copy=copy, **opts),
+            low=convert(low),
+            high=convert(high),
         )
 
-    def is_(self, other: ExpOrStr) -> Is:
-        return self._binop(Is, other)
+    def is_(self, other: ExpOrStr) ->Is:
+        """Create an IS expression with this condition as the left side."""
+        return Is(this=self, expression=convert(other))
 
-    def like(self, other: ExpOrStr) -> Like:
-        return self._binop(Like, other)
+    def like(self, other: ExpOrStr) ->Like:
+        """Create a LIKE expression with this condition as the left side."""
+        return Like(this=self, expression=convert(other))
 
-    def ilike(self, other: ExpOrStr) -> ILike:
-        return self._binop(ILike, other)
+    def ilike(self, other: ExpOrStr) ->ILike:
+        """Create an ILIKE expression with this condition as the left side."""
+        return ILike(this=self, expression=convert(other))
 
-    def eq(self, other: t.Any) -> EQ:
-        return self._binop(EQ, other)
+    def eq(self, other: t.Any) ->EQ:
+        """Create an equality comparison with this condition as the left side."""
+        return EQ(this=self, expression=convert(other))
 
-    def neq(self, other: t.Any) -> NEQ:
-        return self._binop(NEQ, other)
+    def neq(self, other: t.Any) ->NEQ:
+        """Create a non-equality comparison with this condition as the left side."""
+        return NEQ(this=self, expression=convert(other))
 
-    def rlike(self, other: ExpOrStr) -> RegexpLike:
-        return self._binop(RegexpLike, other)
+    def rlike(self, other: ExpOrStr) ->RegexpLike:
+        """Create a RLIKE expression with this condition as the left side."""
+        return RegexpLike(this=self, expression=convert(other))
 
-    def __lt__(self, other: t.Any) -> LT:
+    def __lt__(self, other: t.Any) ->LT:
+        """Create a less than comparison with this condition as the left side."""
         return self._binop(LT, other)
 
-    def __le__(self, other: t.Any) -> LTE:
+    def __le__(self, other: t.Any) ->LTE:
+        """Create a less than or equal comparison with this condition as the left side."""
         return self._binop(LTE, other)
 
-    def __gt__(self, other: t.Any) -> GT:
+    def __gt__(self, other: t.Any) ->GT:
+        """Create a greater than comparison with this condition as the left side."""
         return self._binop(GT, other)
 
-    def __ge__(self, other: t.Any) -> GTE:
+    def __ge__(self, other: t.Any) ->GTE:
+        """Create a greater than or equal comparison with this condition as the left side."""
         return self._binop(GTE, other)
 
-    def __add__(self, other: t.Any) -> Add:
+    def __add__(self, other: t.Any) ->Add:
+        """Create an addition expression with this condition as the left side."""
         return self._binop(Add, other)
 
-    def __radd__(self, other: t.Any) -> Add:
+    def __radd__(self, other: t.Any) ->Add:
+        """Create an addition expression with this condition as the right side."""
         return self._binop(Add, other, reverse=True)
 
-    def __sub__(self, other: t.Any) -> Sub:
+    def __sub__(self, other: t.Any) ->Sub:
+        """Create a subtraction expression with this condition as the left side."""
         return self._binop(Sub, other)
 
-    def __rsub__(self, other: t.Any) -> Sub:
+    def __rsub__(self, other: t.Any) ->Sub:
+        """Create a subtraction expression with this condition as the right side."""
         return self._binop(Sub, other, reverse=True)
 
-    def __mul__(self, other: t.Any) -> Mul:
+    def __mul__(self, other: t.Any) ->Mul:
+        """Create a multiplication expression with this condition as the left side."""
         return self._binop(Mul, other)
 
-    def __rmul__(self, other: t.Any) -> Mul:
+    def __rmul__(self, other: t.Any) ->Mul:
+        """Create a multiplication expression with this condition as the right side."""
         return self._binop(Mul, other, reverse=True)
 
-    def __truediv__(self, other: t.Any) -> Div:
+    def __truediv__(self, other: t.Any) ->Div:
+        """Create a division expression with this condition as the left side."""
         return self._binop(Div, other)
 
-    def __rtruediv__(self, other: t.Any) -> Div:
+    def __rtruediv__(self, other: t.Any) ->Div:
+        """Create a division expression with this condition as the right side."""
         return self._binop(Div, other, reverse=True)
 
-    def __floordiv__(self, other: t.Any) -> IntDiv:
+    def __floordiv__(self, other: t.Any) ->IntDiv:
+        """Create an integer division expression with this condition as the left side."""
         return self._binop(IntDiv, other)
 
-    def __rfloordiv__(self, other: t.Any) -> IntDiv:
+    def __rfloordiv__(self, other: t.Any) ->IntDiv:
+        """Create an integer division expression with this condition as the right side."""
         return self._binop(IntDiv, other, reverse=True)
 
-    def __mod__(self, other: t.Any) -> Mod:
+    def __mod__(self, other: t.Any) ->Mod:
+        """Create a modulo expression with this condition as the left side."""
         return self._binop(Mod, other)
 
-    def __rmod__(self, other: t.Any) -> Mod:
+    def __rmod__(self, other: t.Any) ->Mod:
+        """Create a modulo expression with this condition as the right side."""
         return self._binop(Mod, other, reverse=True)
 
-    def __pow__(self, other: t.Any) -> Pow:
+    def __pow__(self, other: t.Any) ->Pow:
+        """Create a power expression with this condition as the left side."""
         return self._binop(Pow, other)
 
-    def __rpow__(self, other: t.Any) -> Pow:
+    def __rpow__(self, other: t.Any) ->Pow:
+        """Create a power expression with this condition as the right side."""
         return self._binop(Pow, other, reverse=True)
 
-    def __and__(self, other: t.Any) -> And:
+    def __and__(self, other: t.Any) ->And:
+        """Create an AND expression with this condition as the left side."""
         return self._binop(And, other)
 
-    def __rand__(self, other: t.Any) -> And:
+    def __rand__(self, other: t.Any) ->And:
+        """Create an AND expression with this condition as the right side."""
         return self._binop(And, other, reverse=True)
 
-    def __or__(self, other: t.Any) -> Or:
+    def __or__(self, other: t.Any) ->Or:
+        """Create an OR expression with this condition as the left side."""
         return self._binop(Or, other)
 
-    def __ror__(self, other: t.Any) -> Or:
+    def __ror__(self, other: t.Any) ->Or:
+        """Create an OR expression with this condition as the right side."""
         return self._binop(Or, other, reverse=True)
 
-    def __neg__(self) -> Neg:
-        return Neg(this=_wrap(self.copy(), Binary))
+    def __neg__(self) ->Neg:
+        """Create a negation of this condition."""
+        return Neg(this=self)
 
-    def __invert__(self) -> Not:
-        return not_(self.copy())
+    def __invert__(self) ->Not:
+        """Create a NOT expression with this condition as the argument."""
+        return Not(this=self)
 
 
 class Predicate(Condition):
@@ -3853,17 +3866,16 @@ class In(Predicate):
 
 class TimeUnit(Expression):
     """Automatically converts unit arg into a var."""
-
-    arg_types = {"unit": False}
+    arg_types = {'unit': False}
 
     def __init__(self, **args):
-        unit = args.get("unit")
-        if isinstance(unit, (Column, Literal)):
-            args["unit"] = Var(this=unit.name)
-        elif isinstance(unit, Week):
-            unit.set("this", Var(this=unit.this.name))
-
+        if 'unit' in args and not isinstance(args['unit'], Var):
+            args['unit'] = Var(this=args['unit'])
         super().__init__(**args)
+
+    @property
+    def unit(self) -> t.Optional[Var]:
+        return self.args.get("unit")
 
 
 # https://www.oracletutorial.com/oracle-basics/oracle-interval/
