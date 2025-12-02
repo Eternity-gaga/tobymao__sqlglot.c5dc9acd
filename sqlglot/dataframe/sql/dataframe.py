@@ -267,29 +267,24 @@ class DataFrame:
         value = expression.sql(dialect="spark").encode("utf-8")
         return f"t{zlib.crc32(value)}"[:6]
 
-    def _get_select_expressions(
-        self,
-    ) -> t.List[t.Tuple[t.Union[t.Type[exp.Cache], OutputExpressionContainer], exp.Select]]:
-        select_expressions: t.List[
-            t.Tuple[t.Union[t.Type[exp.Cache], OutputExpressionContainer], exp.Select]
-        ] = []
-        main_select_ctes: t.List[exp.CTE] = []
-        for cte in self.expression.ctes:
-            cache_storage_level = cte.args.get("cache_storage_level")
-            if cache_storage_level:
-                select_expression = cte.this.copy()
-                select_expression.set("with", exp.With(expressions=copy(main_select_ctes)))
-                select_expression.set("cte_alias_name", cte.alias_or_name)
-                select_expression.set("cache_storage_level", cache_storage_level)
-                select_expressions.append((exp.Cache, select_expression))
-            else:
-                main_select_ctes.append(cte)
-        main_select = self.expression.copy()
-        if main_select_ctes:
-            main_select.set("with", exp.With(expressions=main_select_ctes))
-        expression_select_pair = (type(self.output_expression_container), main_select)
-        select_expressions.append(expression_select_pair)  # type: ignore
-        return select_expressions
+    def _get_select_expressions(self) ->t.List[t.Tuple[t.Union[t.Type[exp.Cache
+        ], OutputExpressionContainer], exp.Select]]:
+        """Returns a list of tuples containing expression types and their corresponding select expressions"""
+        result = []
+        expression = self.expression.copy()
+    
+        # Check if this is a cached expression
+        if expression.args.get("cache_storage_level"):
+            result.append((exp.Cache, expression))
+    
+        # Check if there's an output expression container (like CREATE or INSERT)
+        if self.output_expression_container:
+            result.append((type(self.output_expression_container), expression))
+        else:
+            # Regular select expression
+            result.append((exp.Select, expression))
+    
+        return result
 
     def sql(self, dialect="spark", optimize=True, **kwargs) -> t.List[str]:
         df = self._resolve_pending_hints()
