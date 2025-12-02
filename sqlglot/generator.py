@@ -2528,21 +2528,16 @@ class Generator:
         return f"WHEN {matched}{source}{condition} THEN {then}"
 
     def merge_sql(self, expression: exp.Merge) -> str:
-        table = expression.this
-        table_alias = ""
-
-        hints = table.args.get("hints")
-        if hints and table.alias and isinstance(hints[0], exp.WithTableHint):
-            # T-SQL syntax is MERGE ... <target_table> [WITH (<merge_hint>)] [[AS] table_alias]
-            table = table.copy()
-            table_alias = f" AS {self.sql(table.args['alias'].pop())}"
-
-        this = self.sql(table)
-        using = f"USING {self.sql(expression, 'using')}"
-        on = f"ON {self.sql(expression, 'on')}"
-        expressions = self.expressions(expression, sep=" ")
-
-        return f"MERGE INTO {this}{table_alias} {using} {on} {expressions}"
+        target = self.sql(expression, "this")
+        using = self.sql(expression, "using")
+        on = self.sql(expression, "on")
+        on = f" ON {on}" if on else ""
+        whens = self.expressions(expression, key="whens", sep=" ")
+    
+        return self.prepend_ctes(
+            expression,
+            f"MERGE INTO {target} USING {using}{on}{' ' + whens if whens else ''}",
+        )
 
     def tochar_sql(self, expression: exp.ToChar) -> str:
         if expression.args.get("format"):
