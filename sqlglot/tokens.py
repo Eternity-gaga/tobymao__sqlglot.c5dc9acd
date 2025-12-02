@@ -783,20 +783,20 @@ class Tokenizer(metaclass=_Tokenizer):
     def __init__(self) -> None:
         self.reset()
 
-    def reset(self) -> None:
+    def reset(self) ->None:
+        """TODO: Implement this function"""
         self.sql = ""
         self.size = 0
-        self.tokens: t.List[Token] = []
+        self.tokens = []
         self._start = 0
         self._current = 0
         self._line = 1
-        self._col = 0
-        self._comments: t.List[str] = []
-
-        self._char = ""
-        self._end = False
+        self._col = 1
+        self._comments = []
+        self._char = None
+        self._end = True
         self._peek = ""
-        self._prev_token_line = -1
+        self._prev_token_line = 0
 
     def tokenize(self, sql: str) -> t.List[Token]:
         """Returns a list of tokens corresponding to the SQL string `sql`."""
