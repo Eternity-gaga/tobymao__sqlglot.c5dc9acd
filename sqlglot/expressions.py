@@ -3853,17 +3853,16 @@ class In(Predicate):
 
 class TimeUnit(Expression):
     """Automatically converts unit arg into a var."""
-
-    arg_types = {"unit": False}
+    arg_types = {'unit': False}
 
     def __init__(self, **args):
-        unit = args.get("unit")
-        if isinstance(unit, (Column, Literal)):
-            args["unit"] = Var(this=unit.name)
-        elif isinstance(unit, Week):
-            unit.set("this", Var(this=unit.this.name))
-
+        if 'unit' in args and not isinstance(args['unit'], Var):
+            args['unit'] = Var(this=args['unit'])
         super().__init__(**args)
+
+    @property
+    def unit(self) -> t.Optional[Var]:
+        return self.args.get("unit")
 
 
 # https://www.oracletutorial.com/oracle-basics/oracle-interval/
