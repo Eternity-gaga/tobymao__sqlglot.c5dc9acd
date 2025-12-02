@@ -291,62 +291,35 @@ class DataFrame:
         select_expressions.append(expression_select_pair)  # type: ignore
         return select_expressions
 
-    def sql(self, dialect="spark", optimize=True, **kwargs) -> t.List[str]:
-        df = self._resolve_pending_hints()
-        select_expressions = df._get_select_expressions()
-        output_expressions: t.List[t.Union[exp.Select, exp.Cache, exp.Drop]] = []
-        replacement_mapping: t.Dict[exp.Identifier, exp.Identifier] = {}
+    def sql(self, dialect='spark', optimize=True, **kwargs) ->t.List[str]:
+        """Generate SQL statements for the DataFrame operations.
+    
+        Args:
+            dialect: SQL dialect to use for the generated SQL (default: 'spark')
+            optimize: Whether to optimize the SQL using sqlglot's optimizer (default: True)
+            **kwargs: Additional arguments to pass to sqlglot's optimizer or SQL generator
+        
+        Returns:
+            List of SQL strings representing the DataFrame operations
+        """
+        sql_statements = []
+        select_expressions = self._get_select_expressions()
+    
         for expression_type, select_expression in select_expressions:
-            select_expression = select_expression.transform(replace_id_value, replacement_mapping)
             if optimize:
-                select_expression = t.cast(exp.Select, optimize_func(select_expression))
-            select_expression = df._replace_cte_names_with_hashes(select_expression)
-            expression: t.Union[exp.Select, exp.Cache, exp.Drop]
-            if expression_type == exp.Cache:
-                cache_table_name = df._create_hash_from_expression(select_expression)
-                cache_table = exp.to_table(cache_table_name)
-                original_alias_name = select_expression.args["cte_alias_name"]
-
-                replacement_mapping[exp.to_identifier(original_alias_name)] = exp.to_identifier(  # type: ignore
-                    cache_table_name
+                select_expression = optimize_func(select_expression, dialect=dialect, **kwargs)
+        
+            if expression_type is exp.Cache:
+                cte_alias_name = select_expression.args.get("cte_alias_name")
+                storage_level = select_expression.args.get("cache_storage_level")
+                sql_statements.append(
+                    f"CACHE TABLE {cte_alias_name} OPTIONS('storageLevel' = '{storage_level}') AS "
+                    f"{select_expression.sql(dialect=dialect, **kwargs)}"
                 )
-                sqlglot.schema.add_table(
-                    cache_table_name,
-                    {
-                        expression.alias_or_name: expression.type.sql("spark")
-                        for expression in select_expression.expressions
-                    },
-                    dialect="spark",
-                )
-                cache_storage_level = select_expression.args["cache_storage_level"]
-                options = [
-                    exp.Literal.string("storageLevel"),
-                    exp.Literal.string(cache_storage_level),
-                ]
-                expression = exp.Cache(
-                    this=cache_table, expression=select_expression, lazy=True, options=options
-                )
-                # We will drop the "view" if it exists before running the cache table
-                output_expressions.append(exp.Drop(this=cache_table, exists=True, kind="VIEW"))
-            elif expression_type == exp.Create:
-                expression = df.output_expression_container.copy()
-                expression.set("expression", select_expression)
-            elif expression_type == exp.Insert:
-                expression = df.output_expression_container.copy()
-                select_without_ctes = select_expression.copy()
-                select_without_ctes.set("with", None)
-                expression.set("expression", select_without_ctes)
-                if select_expression.ctes:
-                    expression.set("with", exp.With(expressions=select_expression.ctes))
-            elif expression_type == exp.Select:
-                expression = select_expression
             else:
-                raise ValueError(f"Invalid expression type: {expression_type}")
-            output_expressions.append(expression)
-
-        return [
-            expression.sql(**{"dialect": dialect, **kwargs}) for expression in output_expressions
-        ]
+                sql_statements.append(select_expression.sql(dialect=dialect, **kwargs))
+    
+        return sql_statements
 
     def copy(self, **kwargs) -> DataFrame:
         return DataFrame(**object_to_dict(self, **kwargs))
