@@ -75,7 +75,7 @@ class SQLite(Dialect):
             "EDITDIST3": exp.Levenshtein.from_arg_list,
         }
 
-    class Generator(generator.Generator):
+    class Generator():
         JOIN_HINTS = False
         TABLE_HINTS = False
         QUERY_HINTS = False
