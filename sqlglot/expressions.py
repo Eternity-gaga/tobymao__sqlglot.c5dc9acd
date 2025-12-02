@@ -4094,8 +4094,30 @@ class Cast(Func):
     def output_name(self) -> str:
         return self.name
 
-    def is_type(self, *dtypes: str | DataType | DataType.Type) -> bool:
-        return self.to.is_type(*dtypes)
+    def is_type(self, *dtypes: (str | DataType | DataType.Type)) -> bool:
+        """Check if this data type matches any of the provided types.
+
+        Args:
+            *dtypes: The data types to check against. Can be strings, DataType instances,
+                or DataType.Type enums.
+
+        Returns:
+            bool: True if this data type matches any of the provided types, False otherwise.
+        """
+        if not dtypes:
+            return False
+        
+        current_type = self.this
+        for dtype in dtypes:
+            if isinstance(dtype, str):
+                dtype = DataType.Type[dtype.upper()]
+            elif isinstance(dtype, DataType):
+                dtype = dtype.this
+            
+            if current_type == dtype:
+                return True
+            
+        return False
 
 
 class CastToStrType(Func):
