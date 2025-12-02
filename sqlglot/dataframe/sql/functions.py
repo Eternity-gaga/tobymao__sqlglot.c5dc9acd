@@ -540,8 +540,9 @@ def month(col: ColumnOrName) -> Column:
     return Column.invoke_expression_over_column(col, expression.Month)
 
 
-def dayofweek(col: ColumnOrName) -> Column:
-    return Column.invoke_expression_over_column(col, expression.DayOfWeek)
+def dayofweek(col: ColumnOrName) ->Column:
+    """TODO: Implement this function"""
+    return Column.invoke_anonymous_function(col, "DAYOFWEEK")
 
 
 def dayofmonth(col: ColumnOrName) -> Column:
