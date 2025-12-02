@@ -274,33 +274,28 @@ class Scope:
         Returns:
             dict[str, (exp.Table|exp.Select, exp.Table|Scope)]: selected sources and nodes
         """
+    def selected_sources(self):
+        """
+        Mapping of nodes and sources that are actually selected from in this scope.
+
+        That is, all tables in a schema are selectable at any point. But a
+        table only becomes a selected source if it's included in a FROM or JOIN clause.
+
+        Returns:
+            dict[str, (exp.Table|exp.Select, exp.Table|Scope)]: selected sources and nodes
+        """
         if self._selected_sources is None:
-            result = {}
-
-            for name, node in self.references:
-                if name in result:
-                    raise OptimizeError(f"Alias already used: {name}")
-                if name in self.sources:
-                    result[name] = (node, self.sources[name])
-
-            self._selected_sources = result
+            self._ensure_collected()
+            selected = {}
+        
+            for table in self._tables:
+                source_name = table.alias_or_name
+                if source_name in self.sources:
+                    selected[source_name] = (table, self.sources[source_name])
+        
+            self._selected_sources = selected
+    
         return self._selected_sources
-
-    @property
-    def references(self) -> t.List[t.Tuple[str, exp.Expression]]:
-        if self._references is None:
-            self._references = []
-
-            for table in self.tables:
-                self._references.append((table.alias_or_name, table))
-            for expression in itertools.chain(self.derived_tables, self.udtfs):
-                self._references.append(
-                    (
-                        expression.alias,
-                        expression if expression.args.get("pivots") else expression.unnest(),
-                    )
-                )
-
         return self._references
 
     @property
