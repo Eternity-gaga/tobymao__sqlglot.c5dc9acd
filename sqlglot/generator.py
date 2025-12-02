@@ -1914,8 +1914,10 @@ class Generator:
 
     def constraint_sql(self, expression: exp.Constraint) -> str:
         this = self.sql(expression, "this")
-        expressions = self.expressions(expression, flat=True)
-        return f"CONSTRAINT {this} {expressions}"
+        kind = self.sql(expression, "kind")
+        enforced = expression.args.get("enforced")
+        enforced_sql = " ENFORCED" if enforced else " NOT ENFORCED" if enforced is not None else ""
+        return f"CONSTRAINT {this} {kind}{enforced_sql}" if this else f"{kind}{enforced_sql}"
 
     def nextvaluefor_sql(self, expression: exp.NextValueFor) -> str:
         order = expression.args.get("order")
