@@ -51,11 +51,13 @@ def _date_sql(self: generator.Generator, expression: exp.Date) -> str:
     if zone:
         date_str = self.func("STRFTIME", result, "'%d/%m/%Y'")
         date_str = f"{date_str} || ' ' || {zone}"
-
-        # This will create a TIMESTAMP with time zone information
-        result = self.func("STRPTIME", date_str, "'%d/%m/%Y %Z'")
-
-    return result
+def _struct_sql(self, expression):
+    """Converts a STRUCT expression to DuckDB SQL syntax"""
+    args = [
+        f"'{e.name or e.this.name}': {self.sql(e, 'expression')}" 
+        for e in expression.expressions
+    ]
+    return f"{{{', '.join(args)}}}"
 
 
 def _array_sort_sql(self: generator.Generator, expression: exp.ArraySort) -> str:
