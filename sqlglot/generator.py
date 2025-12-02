@@ -2159,14 +2159,11 @@ class Generator:
 
     def mergetreettlaction_sql(self, expression: exp.MergeTreeTTLAction) -> str:
         this = self.sql(expression, "this")
-        delete = " DELETE" if expression.args.get("delete") else ""
-        recompress = self.sql(expression, "recompress")
-        recompress = f" RECOMPRESS {recompress}" if recompress else ""
-        to_disk = self.sql(expression, "to_disk")
-        to_disk = f" TO DISK {to_disk}" if to_disk else ""
-        to_volume = self.sql(expression, "to_volume")
-        to_volume = f" TO VOLUME {to_volume}" if to_volume else ""
-        return f"{this}{delete}{recompress}{to_disk}{to_volume}"
+        where = self.sql(expression, "where")
+        where = f" WHERE {where}" if where else ""
+        group = self.sql(expression, "group")
+        group = f" GROUP BY {group}" if group else ""
+        return f"{this}{where}{group}"
 
     def mergetreettl_sql(self, expression: exp.MergeTreeTTL) -> str:
         where = self.sql(expression, "where")
