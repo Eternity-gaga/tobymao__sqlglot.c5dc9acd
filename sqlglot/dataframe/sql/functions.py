@@ -322,6 +322,7 @@ def row_number() -> Column:
 
 
 def dense_rank() -> Column:
+    """Returns a column with the DENSE_RANK window function"""
     return Column(expression.Anonymous(this="DENSE_RANK"))
 
 
