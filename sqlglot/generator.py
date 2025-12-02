@@ -2505,7 +2505,17 @@ class Generator:
         return f"{this}({expressions})"
 
     def kwarg_sql(self, expression: exp.Kwarg) -> str:
-        return self.binary(expression, "=>")
+        """Generate SQL for a keyword argument expression.
+    
+        Args:
+            expression: The Kwarg expression to convert to SQL.
+        
+        Returns:
+            The SQL string representing the keyword argument.
+        """
+        name = self.sql(expression, "this")
+        value = self.sql(expression, "expression")
+        return f"{name}={value}"
 
     def when_sql(self, expression: exp.When) -> str:
         matched = "MATCHED" if expression.args["matched"] else "NOT MATCHED"
