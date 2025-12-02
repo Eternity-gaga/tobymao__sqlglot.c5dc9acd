@@ -1460,14 +1460,10 @@ class Parser(metaclass=_Parser):
 
     def _parse_checksum(self) -> exp.ChecksumProperty:
         self._match(TokenType.EQ)
-
-        on = None
-        if self._match(TokenType.ON):
-            on = True
-        elif self._match_text_seq("OFF"):
-            on = False
-
-        return self.expression(exp.ChecksumProperty, on=on, default=self._match(TokenType.DEFAULT))
+        return self.expression(
+            exp.ChecksumProperty,
+            this=self._parse_number() if self._match(TokenType.NUMBER, advance=False) else None,
+        )
 
     def _parse_cluster(self) -> exp.Cluster:
         return self.expression(exp.Cluster, expressions=self._parse_csv(self._parse_ordered))
