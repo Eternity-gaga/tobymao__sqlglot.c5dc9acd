@@ -388,10 +388,24 @@ class _Tokenizer(type):
                 (item, item) if isinstance(item, str) else (item[0], item[1]) for item in arr
             )
 
-        def _quotes_to_format(
-            token_type: TokenType, arr: t.List[str | t.Tuple[str, str]]
-        ) -> t.Dict[str, t.Tuple[str, TokenType]]:
-            return {k: (v, token_type) for k, v in _convert_quotes(arr).items()}
+        def _quotes_to_format(token_type: TokenType, arr: t.List[str | t.Tuple[str,
+            str]]) ->t.Dict[str, t.Tuple[str, TokenType]]:
+            """Convert a list of quotes to a format string dictionary with token type.
+    
+            Args:
+                token_type: The token type to associate with these quotes
+                arr: List of string quotes or (opening, closing) quote tuples
+        
+            Returns:
+                Dictionary mapping opening quotes to (closing_quote, token_type) tuples
+            """
+            result = {}
+            for item in arr:
+                if isinstance(item, str):
+                    result[item] = (item, token_type)
+                else:
+                    result[item[0]] = (item[1], token_type)
+            return result
 
         klass._QUOTES = _convert_quotes(klass.QUOTES)
         klass._IDENTIFIERS = _convert_quotes(klass.IDENTIFIERS)
