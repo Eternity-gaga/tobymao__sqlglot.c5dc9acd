@@ -373,9 +373,10 @@ class TypeAnnotator(metaclass=_TypeAnnotator):
             expression.type = exp.DataType.Type.DOUBLE
 
         return expression
-
-    @t.no_type_check
-    def _annotate_with_type(self, expression: E, target_type: exp.DataType.Type) -> E:
+    def _annotate_with_type(self, expression, target_type):
+        """TODO: Implement this function"""
+        expression.type = target_type
+        return self._annotate_args(expression)
         expression.type = target_type
         return self._annotate_args(expression)
 
