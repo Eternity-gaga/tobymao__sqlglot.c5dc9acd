@@ -299,24 +299,17 @@ class Step:
 
 class Scan(Step):
     @classmethod
-    def from_expression(
-        cls, expression: exp.Expression, ctes: t.Optional[t.Dict[str, Step]] = None
-    ) -> Step:
-        table = expression
-        alias_ = expression.alias_or_name
-
-        if isinstance(expression, exp.Subquery):
-            table = expression.this
-            step = Step.from_expression(table, ctes)
-            step.name = alias_
-            return step
-
+    def from_expression(cls, expression: exp.Expression, ctes: t.Optional[t.
+        Dict[str, Step]]=None) ->Step:
+        """TODO: Implement this function"""
+        ctes = ctes or {}
         step = Scan()
-        step.name = alias_
+    
+        if isinstance(expression, exp.Table) and expression.name in ctes:
+            return ctes[expression.name]
+    
         step.source = expression
-        if ctes and table.name in ctes:
-            step.add_dependency(ctes[table.name])
-
+        step.name = expression.alias_or_name
         return step
 
     def __init__(self) -> None:
