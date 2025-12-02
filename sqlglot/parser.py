@@ -2645,77 +2645,33 @@ class Parser(metaclass=_Parser):
         )
 
     def _parse_pivot(self) -> t.Optional[exp.Pivot]:
-        index = self._index
-        include_nulls = None
-
-        if self._match(TokenType.PIVOT):
-            unpivot = False
-        elif self._match(TokenType.UNPIVOT):
-            unpivot = True
-
-            # https://docs.databricks.com/en/sql/language-manual/sql-ref-syntax-qry-select-unpivot.html#syntax
-            if self._match_text_seq("INCLUDE", "NULLS"):
-                include_nulls = True
-            elif self._match_text_seq("EXCLUDE", "NULLS"):
-                include_nulls = False
-        else:
+        if not self._match(TokenType.PIVOT):
             return None
 
-        expressions = []
+        expressions = None
         field = None
+        values = None
+        alias = None
 
-        if not self._match(TokenType.L_PAREN):
-            self._retreat(index)
-            return None
+        if self._match(TokenType.L_PAREN):
+            expressions = self._parse_csv(self._parse_conjunction)
+            self._match_text_seq("FOR")
+            field = self._parse_column()
+        
+            if self._match(TokenType.IN):
+                values = self._parse_wrapped_csv(self._parse_value)
+        
+            self._match_r_paren()
+        
+            alias = self._parse_table_alias()
 
-        if unpivot:
-            expressions = self._parse_csv(self._parse_column)
-        else:
-            expressions = self._parse_csv(lambda: self._parse_alias(self._parse_function()))
-
-        if not expressions:
-            self.raise_error("Failed to parse PIVOT's aggregation list")
-
-        if not self._match(TokenType.FOR):
-            self.raise_error("Expecting FOR")
-
-        value = self._parse_column()
-
-        if not self._match(TokenType.IN):
-            self.raise_error("Expecting IN")
-
-        field = self._parse_in(value, alias=True)
-
-        self._match_r_paren()
-
-        pivot = self.expression(
+        return self.expression(
             exp.Pivot,
             expressions=expressions,
             field=field,
-            unpivot=unpivot,
-            include_nulls=include_nulls,
+            values=values,
+            alias=alias,
         )
-
-        if not self._match_set((TokenType.PIVOT, TokenType.UNPIVOT), advance=False):
-            pivot.set("alias", self._parse_table_alias())
-
-        if not unpivot:
-            names = self._pivot_column_names(t.cast(t.List[exp.Expression], expressions))
-
-            columns: t.List[exp.Expression] = []
-            for fld in pivot.args["field"].expressions:
-                field_name = fld.sql() if self.IDENTIFY_PIVOT_STRINGS else fld.alias_or_name
-                for name in names:
-                    if self.PREFIXED_PIVOT_COLUMNS:
-                        name = f"{name}_{field_name}" if name else field_name
-                    else:
-                        name = f"{field_name}_{name}" if name else field_name
-
-                    columns.append(exp.to_identifier(name))
-
-            pivot.set("columns", columns)
-
-        return pivot
 
     def _pivot_column_names(self, aggregations: t.List[exp.Expression]) -> t.List[str]:
         return [agg.alias for agg in aggregations]
