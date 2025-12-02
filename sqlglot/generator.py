@@ -2364,7 +2364,9 @@ class Generator:
         return self.binary(expression, "-")
 
     def trycast_sql(self, expression: exp.TryCast) -> str:
-        return self.cast_sql(expression, safe_prefix="TRY_")
+        format_sql = self.sql(expression, "format")
+        format_sql = f" FORMAT {format_sql}" if format_sql else ""
+        return f"TRY_CAST({self.sql(expression, 'this')} AS {self.sql(expression, 'to')}{format_sql})"
 
     def use_sql(self, expression: exp.Use) -> str:
         kind = self.sql(expression, "kind")
