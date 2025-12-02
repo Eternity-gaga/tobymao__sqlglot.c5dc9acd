@@ -1073,29 +1073,30 @@ class Parser(metaclass=_Parser):
     def _parse_command(self) -> exp.Command:
         return self.expression(exp.Command, this=self._prev.text, expression=self._parse_string())
 
-    def _parse_comment(self, allow_exists: bool = True) -> exp.Expression:
-        start = self._prev
-        exists = self._parse_exists() if allow_exists else None
-
+    def _parse_comment(self, allow_exists: bool=True) ->exp.Expression:
+        comments = self._prev_comments
         self._match(TokenType.ON)
-
-        kind = self._match_set(self.CREATABLES) and self._prev
-        if not kind:
-            return self._parse_as_command(start)
-
-        if kind.token_type in (TokenType.FUNCTION, TokenType.PROCEDURE):
-            this = self._parse_user_defined_function(kind=kind.token_type)
-        elif kind.token_type == TokenType.TABLE:
-            this = self._parse_table(alias_tokens=self.COMMENT_TABLE_ALIAS_TOKENS)
-        elif kind.token_type == TokenType.COLUMN:
-            this = self._parse_column()
-        else:
-            this = self._parse_id_var()
-
+    
+        exists = None
+        if allow_exists:
+            exists = self._parse_exists()
+    
+        object_type = self._match_set(self.CREATABLES) and self._prev.text
+        if not object_type:
+            self.raise_error("Expected object type after COMMENT ON")
+    
+        this = self._parse_table(schema=True) if object_type == "TABLE" else self._parse_column()
+    
         self._match(TokenType.IS)
-
+        expression = self._parse_string() if self._match(TokenType.STRING) else None
+    
         return self.expression(
-            exp.Comment, this=this, kind=kind.text, expression=self._parse_string(), exists=exists
+            exp.Comment,
+            comments=comments,
+            this=this,
+            kind=object_type,
+            exists=exists,
+            expression=expression,
         )
 
     def _parse_to_table(
