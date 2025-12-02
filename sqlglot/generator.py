@@ -1264,35 +1264,27 @@ class Generator:
 
         return f"{table}{system_time}{alias}{hints}{pivots}{joins}{laterals}"
 
-    def tablesample_sql(
-        self, expression: exp.TableSample, seed_prefix: str = "SEED", sep=" AS "
-    ) -> str:
-        if self.ALIAS_POST_TABLESAMPLE and expression.this.alias:
-            table = expression.this.copy()
-            table.set("alias", None)
-            this = self.sql(table)
-            alias = f"{sep}{self.sql(expression.this, 'alias')}"
-        else:
-            this = self.sql(expression, "this")
-            alias = ""
+    def tablesample_sql(self, expression: exp.TableSample, seed_prefix: str=
+        'SEED', sep=' AS ') ->str:
+        """Generates SQL for the TABLESAMPLE clause.
+    
+        Args:
+            expression: The TableSample expression.
+            seed_prefix: The prefix to use for the seed (default: 'SEED').
+            sep: The separator to use before the alias (default: ' AS ').
+    
+        Returns:
+            The generated TABLESAMPLE SQL string.
+        """
         method = self.sql(expression, "method")
-        method = f"{method.upper()} " if method and self.TABLESAMPLE_WITH_METHOD else ""
-        numerator = self.sql(expression, "bucket_numerator")
-        denominator = self.sql(expression, "bucket_denominator")
-        field = self.sql(expression, "bucket_field")
-        field = f" ON {field}" if field else ""
-        bucket = f"BUCKET {numerator} OUT OF {denominator}{field}" if numerator else ""
-        percent = self.sql(expression, "percent")
-        percent = f"{percent} PERCENT" if percent else ""
-        rows = self.sql(expression, "rows")
-        rows = f"{rows} ROWS" if rows else ""
+        method = f" {method}" if method and self.TABLESAMPLE_WITH_METHOD else ""
         size = self.sql(expression, "size")
-        if size and self.TABLESAMPLE_SIZE_IS_PERCENT:
-            size = f"{size} PERCENT"
+        size = f"({size})" if size else ""
         seed = self.sql(expression, "seed")
         seed = f" {seed_prefix} ({seed})" if seed else ""
-        kind = expression.args.get("kind", "TABLESAMPLE")
-        return f"{this} {kind} {method}({bucket}{percent}{rows}{size}){seed}{alias}"
+        alias = self.sql(expression, "alias")
+        alias = f"{sep}{alias}" if alias else ""
+        return f"TABLESAMPLE{method}{size}{seed}{alias}"
 
     def pivot_sql(self, expression: exp.Pivot) -> str:
         expressions = self.expressions(expression, flat=True)
