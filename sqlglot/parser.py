@@ -862,12 +862,19 @@ class Parser(metaclass=_Parser):
     TIME_MAPPING: t.Dict[str, str] = {}
     TIME_TRIE: t.Dict = {}
 
-    def __init__(
-        self,
-        error_level: t.Optional[ErrorLevel] = None,
-        error_message_context: int = 100,
-        max_errors: int = 3,
-    ):
+    def __init__(self, error_level: t.Optional[ErrorLevel]=None,
+        error_message_context: int=100, max_errors: int=3):
+        """Initialize the parser with error handling configuration.
+    
+        Args:
+            error_level: The desired error level. Default: ErrorLevel.IMMEDIATE
+            error_message_context: Determines the amount of context to capture from a
+                query string when displaying the error message (in number of characters).
+                Default: 100
+            max_errors: Maximum number of error messages to include in a raised ParseError.
+                This is only relevant if error_level is ErrorLevel.RAISE.
+                Default: 3
+        """
         self.error_level = error_level or ErrorLevel.IMMEDIATE
         self.error_message_context = error_message_context
         self.max_errors = max_errors
