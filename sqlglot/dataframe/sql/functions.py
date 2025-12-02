@@ -209,8 +209,9 @@ def sec(col: ColumnOrName) -> Column:
     return Column.invoke_anonymous_function(col, "SEC")
 
 
-def signum(col: ColumnOrName) -> Column:
-    return Column.invoke_anonymous_function(col, "SIGNUM")
+def signum(col: ColumnOrName) ->Column:
+    """Returns the sign of the given column as -1, 0 or 1"""
+    return Column.invoke_expression_over_column(col, expression.Sign)
 
 
 def sin(col: ColumnOrName) -> Column:
