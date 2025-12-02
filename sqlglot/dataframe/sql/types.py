@@ -147,7 +147,8 @@ class MapType(DataType):
     def simpleString(self) -> str:
         return f"map<{self.keyType.simpleString()}, {self.valueType.simpleString()}>"
 
-    def jsonValue(self) -> t.Dict[str, t.Any]:
+    def jsonValue(self) ->t.Dict[str, t.Any]:
+        """TODO: Implement this function"""
         return {
             "type": self.typeName(),
             "keyType": self.keyType.jsonValue(),

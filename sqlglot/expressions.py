@@ -1432,13 +1432,8 @@ class Delete(Expression):
             **opts,
         )
 
-    def returning(
-        self,
-        expression: ExpOrStr,
-        dialect: DialectType = None,
-        copy: bool = True,
-        **opts,
-    ) -> Delete:
+    def returning(self, expression: ExpOrStr, dialect: DialectType=None, copy:
+        bool=True, **opts) ->Delete:
         """
         Set the RETURNING expression. Not supported by all dialects.
 
@@ -1456,16 +1451,15 @@ class Delete(Expression):
         Returns:
             Delete: the modified expression.
         """
-        return _apply_builder(
-            expression=expression,
-            instance=self,
-            arg="returning",
-            prefix="RETURNING",
-            dialect=dialect,
-            copy=copy,
+        instance = maybe_copy(self, copy)
+        returning_expr = maybe_parse(
+            expression,
             into=Returning,
+            dialect=dialect,
             **opts,
         )
+        instance.set("returning", returning_expr)
+        return instance
 
 
 class Drop(Expression):
@@ -4094,8 +4088,30 @@ class Cast(Func):
     def output_name(self) -> str:
         return self.name
 
-    def is_type(self, *dtypes: str | DataType | DataType.Type) -> bool:
-        return self.to.is_type(*dtypes)
+    def is_type(self, *dtypes: (str | DataType | DataType.Type)) -> bool:
+        """Check if this data type matches any of the provided types.
+
+        Args:
+            *dtypes: The data types to check against. Can be strings, DataType instances,
+                or DataType.Type enums.
+
+        Returns:
+            bool: True if this data type matches any of the provided types, False otherwise.
+        """
+        if not dtypes:
+            return False
+        
+        current_type = self.this
+        for dtype in dtypes:
+            if isinstance(dtype, str):
+                dtype = DataType.Type[dtype.upper()]
+            elif isinstance(dtype, DataType):
+                dtype = dtype.this
+            
+            if current_type == dtype:
+                return True
+            
+        return False
 
 
 class CastToStrType(Func):
