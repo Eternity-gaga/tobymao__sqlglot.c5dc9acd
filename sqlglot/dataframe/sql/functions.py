@@ -437,7 +437,8 @@ def bround(col: ColumnOrName, scale: t.Optional[int] = None) -> Column:
     return Column.invoke_anonymous_function(col, "BROUND")
 
 
-def shiftleft(col: ColumnOrName, numBits: int) -> Column:
+def shiftleft(col: ColumnOrName, numBits: int) ->Column:
+    """TODO: Implement this function"""
     return Column.invoke_expression_over_column(
         col, expression.BitwiseLeftShift, expression=numBits
     )
