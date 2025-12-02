@@ -21,14 +21,21 @@ class reverse_key:
 
 
 def filter_nulls(func, empty_null=True):
-    @wraps(func)
-    def _func(values):
-        filtered = tuple(v for v in values if v is not None)
-        if not filtered and empty_null:
-            return None
+    """Wraps a function to filter out null values from its input.
+    
+    Args:
+        func: The function to wrap
+        empty_null: If True, return None when all inputs are null. Otherwise return func([]).
+    
+    Returns:
+        A new function that filters nulls before calling func
+    """
+    def wrapper(sequence):
+        filtered = [x for x in sequence if x is not None]
+        if not filtered:
+            return None if empty_null else func([])
         return func(filtered)
-
-    return _func
+    return wrapper
 
 
 def null_if_any(*required):
