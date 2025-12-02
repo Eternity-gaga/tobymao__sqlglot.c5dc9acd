@@ -4793,7 +4793,7 @@ class Week(Func):
 
 
 class XMLTable(Func):
-    arg_types = {"this": True, "passing": False, "columns": False, "by_ref": False}
+    arg_types = {'this': True, 'passing': False, 'columns': False, 'by_ref': False}
 
 
 class Year(Func):
