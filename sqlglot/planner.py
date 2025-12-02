@@ -319,7 +319,8 @@ class Scan(Step):
 
         return step
 
-    def __init__(self) -> None:
+    def __init__(self) ->None:
+        """TODO: Implement this function"""
         super().__init__()
         self.source: t.Optional[exp.Expression] = None
 
