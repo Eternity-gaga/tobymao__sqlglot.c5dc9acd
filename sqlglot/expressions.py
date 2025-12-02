@@ -795,7 +795,19 @@ class Condition(Expression):
         )
 
     def is_(self, other: ExpOrStr) -> Is:
-        return self._binop(Is, other)
+        """Create an IS comparison expression.
+    
+        Example:
+            >>> condition("x").is_("NULL").sql()
+            'x IS NULL'
+        
+        Args:
+            other: the expression to compare with using IS
+        
+        Returns:
+            The new Is expression.
+        """
+        return Is(this=self.copy(), expression=convert(other, copy=True))
 
     def like(self, other: ExpOrStr) -> Like:
         return self._binop(Like, other)
