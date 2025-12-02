@@ -197,31 +197,33 @@ class MappingSchema(AbstractMappingSchema[t.Dict[str, str]], Schema):
         normalize: bool = True,
     ) -> None:
         self.dialect = dialect
+        self._normalize_flag = normalize
         self.visible = visible or {}
-        self.normalize = normalize
-        self._type_mapping_cache: t.Dict[str, exp.DataType] = {}
-        self._depth = 0
-
-        super().__init__(self._normalize(schema or {}))
+        schema = schema or {}
+        
+        if schema:
+            schema = self._normalize(schema)
+            if self.visible:
+                self.visible = self._normalize(self.visible)
+        
+        super().__init__(schema)
 
     @classmethod
     def from_mapping_schema(cls, mapping_schema: MappingSchema) -> MappingSchema:
-        return MappingSchema(
-            schema=mapping_schema.mapping,
-            visible=mapping_schema.visible,
-            dialect=mapping_schema.dialect,
-            normalize=mapping_schema.normalize,
+        return cls(
+            mapping_schema.mapping.copy(),
+            mapping_schema.visible.copy(),
+            mapping_schema.dialect,
+            mapping_schema._normalize_flag,
         )
 
     def copy(self, **kwargs) -> MappingSchema:
-        return MappingSchema(
-            **{  # type: ignore
-                "schema": self.mapping.copy(),
-                "visible": self.visible.copy(),
-                "dialect": self.dialect,
-                "normalize": self.normalize,
-                **kwargs,
-            }
+        return type(self)(
+            self.mapping.copy(),
+            self.visible.copy(),
+            self.dialect,
+            self._normalize_flag,
+            **kwargs,
         )
 
     def add_table(
@@ -232,38 +234,23 @@ class MappingSchema(AbstractMappingSchema[t.Dict[str, str]], Schema):
         normalize: t.Optional[bool] = None,
         match_depth: bool = True,
     ) -> None:
-        """
-        Register or update a table. Updates are only performed if a new column mapping is provided.
-        The added table must have the necessary number of qualifiers in its path to match the schema's nesting level.
-
-        Args:
-            table: the `Table` expression instance or string representing the table.
-            column_mapping: a column mapping that describes the structure of the table.
-            dialect: the SQL dialect that will be used to parse `table` if it's a string.
-            normalize: whether to normalize identifiers according to the dialect of interest.
-            match_depth: whether to enforce that the table must match the schema's depth or not.
-        """
-        normalized_table = self._normalize_table(table, dialect=dialect, normalize=normalize)
-
-        if match_depth and not self.empty and len(normalized_table.parts) != self.depth():
-            raise SchemaError(
-                f"Table {normalized_table.sql(dialect=self.dialect)} must match the "
-                f"schema's nesting level: {self.depth()}."
-            )
-
-        normalized_column_mapping = {
-            self._normalize_name(key, dialect=dialect, normalize=normalize): value
-            for key, value in ensure_column_mapping(column_mapping).items()
-        }
-
-        schema = self.find(normalized_table, raise_on_missing=False)
-        if schema and not normalized_column_mapping:
-            return
-
-        parts = self.table_parts(normalized_table)
-
-        nested_set(self.mapping, tuple(reversed(parts)), normalized_column_mapping)
-        new_trie([parts], self.mapping_trie)
+        table = self._normalize_table(table, dialect, normalize)
+        parts = self.table_parts(table)
+        
+        if match_depth and len(parts) != len(self.supported_table_args):
+            raise SchemaError(f"Table depth doesn't match schema depth: {len(parts)} != {len(self.supported_table_args)}")
+            
+        if column_mapping is not None:
+            column_mapping = ensure_column_mapping(column_mapping)
+            if column_mapping:
+                column_mapping = {
+                    self._normalize_name(col, is_table=False): typ
+                    for col, typ in column_mapping.items()
+                }
+                nested_set(self.mapping, parts, column_mapping)
+                self.mapping_trie = new_trie(
+                    tuple(reversed(t)) for t in flatten_schema(self.mapping, depth=self.depth())
+                )
 
     def column_names(
         self,
@@ -272,17 +259,20 @@ class MappingSchema(AbstractMappingSchema[t.Dict[str, str]], Schema):
         dialect: DialectType = None,
         normalize: t.Optional[bool] = None,
     ) -> t.List[str]:
-        normalized_table = self._normalize_table(table, dialect=dialect, normalize=normalize)
-
-        schema = self.find(normalized_table)
-        if schema is None:
+        table = self._normalize_table(table, dialect, normalize)
+        columns = self.find(table)
+        
+        if not columns:
             return []
-
+            
         if not only_visible or not self.visible:
-            return list(schema)
-
-        visible = self.nested_get(self.table_parts(normalized_table), self.visible) or []
-        return [col for col in schema if col in visible]
+            return list(columns.keys())
+            
+        visible_columns = self.find(table, self.visible, raise_on_missing=False)
+        if not visible_columns:
+            return []
+            
+        return [col for col in columns if col in visible_columns]
 
     def get_column_type(
         self,
@@ -291,79 +281,37 @@ class MappingSchema(AbstractMappingSchema[t.Dict[str, str]], Schema):
         dialect: DialectType = None,
         normalize: t.Optional[bool] = None,
     ) -> exp.DataType:
-        normalized_table = self._normalize_table(table, dialect=dialect, normalize=normalize)
-
-        normalized_column_name = self._normalize_name(
-            column if isinstance(column, str) else column.this, dialect=dialect, normalize=normalize
-        )
-
-        table_schema = self.find(normalized_table, raise_on_missing=False)
-        if table_schema:
-            column_type = table_schema.get(normalized_column_name)
-
-            if isinstance(column_type, exp.DataType):
-                return column_type
-            elif isinstance(column_type, str):
-                return self._to_data_type(column_type.upper(), dialect=dialect)
-
-        return exp.DataType.build("unknown")
+        table = self._normalize_table(table, dialect, normalize)
+        column_name = self._normalize_name(column, dialect, is_table=False, normalize=normalize)
+        columns = self.find(table)
+        
+        if not columns or column_name not in columns:
+            raise SchemaError(f"Unknown column: {column_name}")
+            
+        return self._to_data_type(columns[column_name], dialect)
 
     def _normalize(self, schema: t.Dict) -> t.Dict:
-        """
-        Normalizes all identifiers in the schema.
-
-        Args:
-            schema: the schema to normalize.
-
-        Returns:
-            The normalized schema mapping.
-        """
-        normalized_mapping: t.Dict = {}
-        flattened_schema = flatten_schema(schema, depth=dict_depth(schema) - 1)
-
-        for keys in flattened_schema:
-            columns = nested_get(schema, *zip(keys, keys))
-
-            if not isinstance(columns, dict):
-                raise SchemaError(
-                    f"Table {'.'.join(keys[:-1])} must match the schema's nesting level: {len(flattened_schema[0])}."
-                )
-
-            normalized_keys = [
-                self._normalize_name(key, dialect=self.dialect, is_table=True) for key in keys
-            ]
-            for column_name, column_type in columns.items():
-                nested_set(
-                    normalized_mapping,
-                    normalized_keys + [self._normalize_name(column_name, dialect=self.dialect)],
-                    column_type,
-                )
-
-        return normalized_mapping
+        normalized = {}
+        for k, v in schema.items():
+            key = self._normalize_name(k, is_table=isinstance(v, dict))
+            if isinstance(v, dict):
+                normalized[key] = self._normalize(v)
+            else:
+                normalized[key] = v
+        return normalized
 
     def _normalize_table(
-        self,
-        table: exp.Table | str,
-        dialect: DialectType = None,
-        normalize: t.Optional[bool] = None,
+        self, table: exp.Table | str, dialect: DialectType = None, normalize: t.Optional[bool] = None
     ) -> exp.Table:
-        normalized_table = exp.maybe_parse(
-            table, into=exp.Table, dialect=dialect or self.dialect, copy=True
-        )
-
-        for arg in TABLE_ARGS:
-            value = normalized_table.args.get(arg)
-            if isinstance(value, (str, exp.Identifier)):
-                normalized_table.set(
-                    arg,
-                    exp.to_identifier(
-                        self._normalize_name(
-                            value, dialect=dialect, is_table=True, normalize=normalize
-                        )
-                    ),
-                )
-
-        return normalized_table
+        if isinstance(table, str):
+            table = exp.to_table(table, dialect=dialect or self.dialect)
+        
+        if normalize if normalize is not None else self._normalize_flag:
+            for part in TABLE_ARGS:
+                if part in table.args and table.args[part]:
+                    table.set(part, self._normalize_name(table.args[part], is_table=True))
+        
+        return table
 
     def _normalize_name(
         self,
@@ -374,39 +322,22 @@ class MappingSchema(AbstractMappingSchema[t.Dict[str, str]], Schema):
     ) -> str:
         return normalize_name(
             name,
-            dialect=dialect or self.dialect,
+            dialect or self.dialect,
             is_table=is_table,
-            normalize=self.normalize if normalize is None else normalize,
+            normalize=normalize if normalize is not None else self._normalize_flag,
         )
 
     def depth(self) -> int:
-        if not self.empty and not self._depth:
-            # The columns themselves are a mapping, but we don't want to include those
-            self._depth = super().depth() - 1
-        return self._depth
+        return super().depth()
 
     def _to_data_type(self, schema_type: str, dialect: DialectType = None) -> exp.DataType:
-        """
-        Convert a type represented as a string to the corresponding `sqlglot.exp.DataType` object.
-
-        Args:
-            schema_type: the type we want to convert.
-            dialect: the SQL dialect that will be used to parse `schema_type`, if needed.
-
-        Returns:
-            The resulting expression type.
-        """
-        if schema_type not in self._type_mapping_cache:
-            dialect = dialect or self.dialect
-
-            try:
-                expression = exp.DataType.build(schema_type, dialect=dialect)
-                self._type_mapping_cache[schema_type] = expression
-            except AttributeError:
-                in_dialect = f" in dialect {dialect}" if dialect else ""
-                raise SchemaError(f"Failed to build type '{schema_type}'{in_dialect}.")
-
-        return self._type_mapping_cache[schema_type]
+        if not isinstance(schema_type, str):
+            return schema_type
+            
+        try:
+            return exp.DataType.build(schema_type, dialect=dialect or self.dialect)
+        except ParseError:
+            raise SchemaError(f"Failed to parse type: {schema_type}")
 
 
 def normalize_name(
