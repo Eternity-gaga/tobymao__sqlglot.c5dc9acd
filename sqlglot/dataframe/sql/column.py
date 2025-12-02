@@ -246,9 +246,10 @@ class Column:
     def otherwise(self, value: t.Any) -> Column:
         from sqlglot.dataframe.sql.functions import lit
 
-        true_value = value if isinstance(value, Column) else lit(value)
-        new_column = self.copy()
-        new_column.expression.set("default", true_value.column_expression)
+    def isNull(self) -> Column:
+        """Returns a new Column that checks if the current column is NULL."""
+        new_expression = exp.Is(this=self.column_expression, expression=exp.Null())
+        return Column(new_expression)
         return new_column
 
     def isNull(self) -> Column:
