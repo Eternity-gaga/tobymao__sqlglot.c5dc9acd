@@ -71,18 +71,14 @@ class Scope:
         self.derived_table_scopes = []
         self.table_scopes = []
         self.cte_scopes = []
-        self.union_scopes = []
-        self.udtf_scopes = []
-        self.clear_cache()
-
     def clear_cache(self):
-        self._collected = False
-        self._raw_columns = None
-        self._derived_tables = None
-        self._udtfs = None
-        self._tables = None
-        self._ctes = None
-        self._subqueries = None
+        """Clear all cached properties of this scope"""
+        self._selected_sources = None
+        self._columns = None
+        self._external_columns = None
+        self._join_hints = None
+        self._pivots = None
+        self._references = None
         self._selected_sources = None
         self._columns = None
         self._external_columns = None
