@@ -366,29 +366,26 @@ class Join(Step):
 class Aggregate(Step):
     def __init__(self) -> None:
         super().__init__()
-        self.aggregations: t.List[exp.Expression] = []
-        self.operands: t.Tuple[exp.Expression, ...] = ()
-        self.group: t.Dict[str, exp.Expression] = {}
         self.source: t.Optional[str] = None
+        self.group: t.Dict[str, exp.Expression] = {}
+        self.aggregations: t.List[exp.Expression] = []
+        self.operands: t.Sequence[exp.Expression] = []
 
     def _to_s(self, indent: str) -> t.List[str]:
-        lines = [f"{indent}Aggregations:"]
-
-        for expression in self.aggregations:
-            lines.append(f"{indent}  - {expression.sql()}")
-
+        lines = []
+        if self.source:
+            lines.append(f"{indent}Source: {self.source}")
+        
+        if self.aggregations:
+            lines.append(f"{indent}Aggregations:")
+            for agg in self.aggregations:
+                lines.append(f"{indent}  - {agg.sql()}")
+        
         if self.group:
             lines.append(f"{indent}Group:")
-            for expression in self.group.values():
-                lines.append(f"{indent}  - {expression.sql()}")
-        if self.condition:
-            lines.append(f"{indent}Having:")
-            lines.append(f"{indent}  - {self.condition.sql()}")
-        if self.operands:
-            lines.append(f"{indent}Operands:")
-            for expression in self.operands:
-                lines.append(f"{indent}  - {expression.sql()}")
-
+            for name, expr in self.group.items():
+                lines.append(f"{indent}  - {name}: {expr.sql()}")
+        
         return lines
 
 
