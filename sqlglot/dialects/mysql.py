@@ -492,7 +492,7 @@ class MySQL(Dialect):
 
             return self.expression(exp.SetItem, this=charset, collate=collate, kind="NAMES")
 
-    class Generator(generator.Generator):
+    class Generator():
         LOCKING_READS_SUPPORTED = True
         NULL_ORDERING_SUPPORTED = False
         JOIN_HINTS = False
