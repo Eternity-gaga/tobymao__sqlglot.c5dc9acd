@@ -1060,7 +1060,9 @@ def schema_of_json(col: ColumnOrName, options: t.Optional[t.Dict[str, str]] = No
     return Column.invoke_anonymous_function(col, "SCHEMA_OF_JSON")
 
 
-def schema_of_csv(col: ColumnOrName, options: t.Optional[t.Dict[str, str]] = None) -> Column:
+def schema_of_csv(col: ColumnOrName, options: t.Optional[t.Dict[str, str]]=None
+    ) ->Column:
+    """Returns the schema of a CSV string column"""
     if options is not None:
         options_col = create_map([lit(x) for x in _flatten(options.items())])
         return Column.invoke_anonymous_function(col, "SCHEMA_OF_CSV", options_col)
